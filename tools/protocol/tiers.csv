@@ -1,0 +1,119 @@
+family,feature,platform,tier,note
+PW,System power,media_player,T0,Power on and off on the main player
+ZM,Main zone power,media_player,T0,
+MV,Master volume,media_player,T0,Half steps keep the trailing 5
+MU,Mute,media_player,T0,
+SI,Source,media_player,T0,Source list built from what the receiver reports
+MS,Sound mode,media_player,T0,Sendable modes and reported status are separate lists (see catalog kind)
+Z2,Zone 2 power volume source,media_player,T0,Zone child device; shown once the zone is enabled
+Z3,Zone 3 power volume source,media_player,T0,Zone child device; shown once the zone is enabled
+Z2MU,Zone 2 mute,media_player,T0,
+Z3MU,Zone 3 mute,media_player,T0,
+NS,Network transport and now playing,media_player,T0,Legacy models only; FY21 and later use the HEOS CLI
+SP,Speaker preset,select,T1,Full resync after a change
+MSQUICK,Quick select,select,T1,Store action is a T3 button
+PSMULTEQ,MultEQ mode,select,T1,
+PSDYNEQ,Dynamic EQ,switch,T1,State gated on calibration
+PSREFLEV,Reference level offset,select,T1,State gated on calibration
+PSDYNVOL,Dynamic Volume,select,T1,State gated on calibration
+PSLFC,Low Frequency Containment,switch,T1,State gated on calibration
+PSCNTAMT,Containment amount,number,T1,
+PSCLV,Center level adjust,number,T1,
+PSSWL,Subwoofer 1 level,number,T1,
+PSSWL2,Subwoofer 2 level,number,T1,Created when the receiver reports the channel
+PSSWL3,Subwoofer 3 level,number,T1,Created when the receiver reports the channel
+PSSWL4,Subwoofer 4 level,number,T1,Created when the receiver reports the channel
+PSLFE,LFE level,number,T1,Digits are attenuation
+PSDELAY,Audio delay,number,T1,
+PSTONE,Tone control,switch,T1,State gated on Dynamic EQ off
+PSBAS,Bass,number,T1,State gated on tone control
+PSTRE,Treble,number,T1,State gated on tone control
+PSCINEMA,Cinema EQ,switch,T1,
+PSLOM,Loudness management,switch,T1,
+PSDRC,Dynamic compression,select,T1,
+PSDIC,Dialog control,number,T1,
+PSNEURAL,Neural:X on DTS:X,switch,T1,State gated on DTS:X
+PSCES,Center Spread,switch,T1,State gated on Dolby Surround
+PSSPV,Speaker virtualizer,switch,T1,
+DIM,Display dimmer,select,T1,
+SLP,Sleep timer,number,T1,
+ECO,ECO mode,select,T3,
+CV,Channel levels,number,T3,One per reported channel; CVZRL reset is a T3 button
+BL,Balance,number,T3,Not on the X3700H per FY21
+BT,Bluetooth transmitter,select,T3,
+DA,DAB tuner,sensor,T3,Status and selection on DAB models
+HD,HD Radio tuner,sensor,T3,Legacy; dropped after FY17
+TF,Tuner frequency,number,T3,
+TM,Tuner mode,select,T3,
+TP,Tuner preset,select,T3,
+MNZST,All Zone Stereo,switch,T3,
+PSAUROMODE,Auro-3D mode,select,T3,
+PSAUROPR,Auro-Matic 3D preset,select,T3,
+PSAUROST,Auro-Matic 3D strength,number,T3,
+PSBSC,Bass Sync,number,T3,
+PSCEI,Center Image,number,T3,
+PSCEN,Center Width,number,T3,
+PSDEH,Dialog Enhancer,select,T3,
+PSDEL,Delay time,number,T3,DSP mode effect delay
+PSDIL,Dialog level,number,T3,Legacy; never answered on the X3700H so PSCLV replaces it there
+PSDIM,Dimension,number,T3,
+PSDSX,Audyssey DSX,select,T3,Legacy; dropped after FY17
+PSEFF,Effect level,number,T3,
+PSFRONT,Front speaker A/B,select,T3,
+PSGEQ,Graphic EQ,switch,T3,
+PSHEQ,Headphone EQ,switch,T3,
+PSIMAX,IMAX mode,select,T3,
+PSIMAXAUD,IMAX audio settings,select,T3,
+PSIMAXHPF,IMAX high pass,select,T3,
+PSIMAXLPF,IMAX low pass,select,T3,
+PSIMAXSWM,IMAX subwoofer mode,select,T3,
+PSIMAXSWO,IMAX subwoofer output,select,T3,
+PSLFL,LFE in 7.1 mode,number,T3,
+PSPAN,Panorama,switch,T3,
+PSRSTR,Audio Restorer,select,T3,
+PSRSZ,Room size,select,T3,
+PSSP,Effect speaker selection,select,T3,
+PSSTH,Stage height,number,T3,Legacy; dropped after FY17
+PSSTW,Stage width,number,T3,Legacy; dropped after FY17
+PSSWR,Subwoofer on/off,switch,T3,
+PV,Picture mode,select,T3,Needs active HDMI video
+PVBR,Brightness,number,T3,Needs active HDMI video
+PVCN,Contrast,number,T3,Needs active HDMI video
+PVDNR,Noise reduction,select,T3,Needs active HDMI video
+PVENH,Enhancer,number,T3,Needs active HDMI video
+PVST,Saturation,number,T3,Needs active HDMI video
+SD,Audio input mode,select,T3,Some values are event only
+STBY,Auto standby,select,T3,
+SV,Video select,select,T3,
+SYPANEL,Front panel lock,select,T3,Can lock people out of the panel
+SYREMOTE,Remote lock,switch,T3,Can lock people out of the remote
+TR,12 V triggers,switch,T3,
+VSASP,Aspect ratio,select,T3,
+VSAUDIO,HDMI audio output,select,T3,
+VSMONI,HDMI monitor output,select,T3,
+VSSC,Resolution (legacy),select,T3,
+VSSCH,HDMI output resolution,select,T3,
+VSVPM,Video processing mode,select,T3,
+VSVST,Vertical stretch,switch,T3,
+Z2CS,Zone 2 stereo or mono,select,T3,
+Z2CV,Zone 2 channel levels,number,T3,
+Z2HDA,Zone 2 HDMI audio,select,T3,
+Z2HPF,Zone 2 high pass filter,switch,T3,
+Z2PSBAS,Zone 2 bass,number,T3,
+Z2PSTRE,Zone 2 treble,number,T3,
+Z2QUICK,Zone 2 quick select,select,T3,
+Z2SLP,Zone 2 sleep timer,number,T3,
+Z2STBY,Zone 2 auto standby,select,T3,
+Z3CS,Zone 3 stereo or mono,select,T3,
+Z3CV,Zone 3 channel levels,number,T3,
+Z3HPF,Zone 3 high pass filter,switch,T3,
+Z3PSBAS,Zone 3 bass,number,T3,
+Z3PSTRE,Zone 3 treble,number,T3,
+Z3QUICK,Zone 3 quick select,select,T3,
+Z3SLP,Zone 3 sleep timer,number,T3,
+Z3STBY,Zone 3 auto standby,select,T3,
+MN,Menu and cursor keys,remote,T4,remote entity
+NSA,On-screen display text (ASCII),none,T4,Legacy; raw action only
+NSE,On-screen display text (UTF-8),none,T4,Legacy; raw action only
+SYRST,Factory reset,none,T4,Never an entity; destructive
+UG,Upgrade ID,none,T4,Firmware is out of scope
