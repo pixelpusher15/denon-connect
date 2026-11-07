@@ -1,0 +1,215 @@
+# Denon Connect: build spec
+
+> Exported from the Claude Doc "Denon AVR integration: build spec" on 2026-11-07. Final names replace the working names.
+
+Nov 7, 2026
+
+## Goal and scope
+
+Build one Home Assistant integration that fully controls and reports on a Denon (and Marantz) AV receiver over its IP control protocol, good enough to publish on GitHub and HACS. It replaces two integrations: the official `denonavr` integration and the community `denon_avr` integration (LaserGuruGuy, v1.1.2). Running both clutters the device list, and dashboards built on them need workarounds to glue them together.
+
+- **Target hardware for testing:** Denon AVR-X3700H (two speaker presets). Design for the whole 2016+ Denon and Marantz range; gate model-specific features on what the receiver reports.
+- **In scope:** main zone and zones 2/3, power, volume, mute, sources, sound modes, every audio setting the protocol exposes, live audio and video signal info, speaker presets, per-channel and subwoofer levels, now-playing for network sources, a raw command service, discovery, diagnostics.
+- **Out of scope:** HEOS multi-room grouping and music browsing (the HEOS and Music Assistant integrations own that), firmware updates, the receiver's setup wizard.
+- **Success:** every capability in the parity checklist below works at least as well as today, dashboards need no workarounds, and both old Denon integrations can be removed.
+
+## Quality bar for public release
+
+Aim for the Home Assistant integration quality scale at Gold, so the integration behaves like a well-made core integration even though it ships through HACS.
+
+- **Setup:** UI config flow only (host, optional name). Discovery through SSDP so the receiver shows up on its own. Reconfigure flow to change the host. Options flow for zones. No YAML.
+- **Identity:** unique IDs from the receiver's serial or MAC, one device per receiver, and zones 2 and 3 as child devices only if the user enables them (default: main zone only, so the device list stays clean). Child devices need Home Assistant 2026.9 or newer.
+- **Entities:** `has_entity_name: true` with translated names; config and diagnostic entities carry `entity_category`. Every setting gets an entity, and niche ones ship disabled. `docs/ENTITIES.md` sets the tiers and rules.
+- **Entity keys:** stable and predictable. Each entity's `unique_id` uses a stable key from the setting it controls, and that key doesn't change between releases. Entity IDs are generated once from the English name, so keep English names stable. Where a capability already exists in the old integrations, reuse its name from the parity checklist unless there is a strong reason not to, so a dashboard or automation can move over by changing only the device prefix.
+- **Updates:** push-based over the telnet connection, no fast polling. Automatic reconnect with backoff; entities go unavailable while disconnected and resync fully on reconnect.
+- **Robustness:** every setter waits for the receiver's echo with a timeout and raises a clear `HomeAssistantError` if the receiver ignores it (the receiver silently ignores commands that don't apply).
+- **Diagnostics:** config entry diagnostics with the full parsed state, model capabilities and the last raw lines, serials and MAC redacted.
+- **Translations:** `strings.json` and `translations/en.json` for every entity, option, error and service.
+- **Tests:** pytest with `pytest-homeassistant-custom-component`, a fake receiver (a local TCP server that replays recorded lines from the X3700H), more than 95% coverage of every module, as the Silver `test-coverage` rule requires, with full coverage of the config flow.
+- **CI:** GitHub Actions running ruff, mypy (strict for the library), pytest, `hassfest` and the HACS validation action on every push.
+- **Packaging:** `hacs.json`, `manifest.json` with version, codeowners, `iot_class: local_push`, `integration_type: device`, issue tracker link. MIT license. A README with supported models, setup, entity list and troubleshooting. Brand images ship in `custom_components/denon_connect/brand/`, which Home Assistant 2026.3 and newer read directly. `hacs.json` sets the minimum Home Assistant version to 2026.9.
+
+## Architecture and repo layout
+
+Split the code in two: an async protocol library with no Home Assistant imports, and a thin integration on top. The library can be tested against a fake receiver, reused by others, and later published to PyPI, which core Home Assistant requires if this is ever proposed upstream.
+
+_(The architecture diagram lives in the source Claude Doc and did not export.)_
+
+State flows one way: receiver lines become typed events, the state model updates, and entities re-render. Commands go back through the library, which waits for the receiver's echo before reporting success.
+
+**Names:** integration Denon Connect, domain `denon_connect`, library `pydenonconnect`, repo `denon-connect`. The domain doesn't clash with core `denonavr` or the community `denon_avr`, so both old integrations can run beside it during the switch.
+
+**Library responsibilities**
+
+- One persistent telnet connection per receiver, with a send queue that spaces commands and a reconnect loop with backoff.
+- A parser that turns every line into a typed event, keeping unknown lines in a ring buffer for diagnostics.
+- A state model per zone, plus receiver-wide state (signal info, speaker preset, levels, capabilities).
+- A full resync routine (the ordered list of queries in the protocol section), run on connect and after anything that changes many values at once, such as a speaker preset switch.
+- Command helpers that return only after the matching echo arrives, or raise a timeout error the integration turns into a clear message.
+- Model capability detection, from the HTTP device info or the receiver's own lists, so features are offered only where they exist.
+
+**Integration responsibilities**
+
+- Config flow, SSDP discovery, reconfigure, options.
+- `runtime_data` holding the library client; entities subscribe to state changes (no coordinator polling).
+- Platforms: `media_player`, `select`, `number`, `switch`, `sensor`, `binary_sensor`, `button`, `remote`.
+- Services: `send_command` (raw protocol line, with optional wait for a response) and `resync`.
+- Diagnostics and repairs (for example, a repair issue if the receiver refuses the connection because another client holds it).
+
+**Repo layout**
+
+```
+denon-connect/
+  custom_components/denon_connect/
+    __init__.py  config_flow.py  const.py  entity.py  diagnostics.py
+    media_player.py  select.py  number.py  switch.py  sensor.py
+    binary_sensor.py  button.py  services.yaml  strings.json
+    manifest.json  translations/en.json  icons.json
+  lib/pydenonconnect/
+    connection.py  parser.py  state.py  commands.py  models.py  http.py
+  tests/
+    fixtures/x3700h/   (recorded lines and XML from a test receiver)
+    lib/  integration/
+  .github/workflows/   (lint, test, hassfest, hacs)
+  hacs.json  pyproject.toml  README.md  LICENSE
+```
+
+While the library is unpublished, the integration vendors a committed copy inside `custom_components/denon_connect/`, because HACS installs only what is in that folder or in a release zip.
+
+## Protocol summary
+
+Everything runs over one telnet connection on port 23, plus a few HTTP reads at setup. The full command tables, encodings and sources are in the **Protocol reference** tab; these are the rules that shape the design.
+
+**Transport**
+
+- Port 23, lines end with CR only. Send commands at least 50 ms apart, and wait 1 s after `PWON`. Queries answer within 200 ms; events arrive within 5 s of any change, from any source.
+- Several clients can stay connected at once (verified on the X3700H), so the new integration can run beside the old ones during testing.
+- The receiver silently ignores commands that don't apply right now: no echo, no error. A setter succeeds only when its echo arrives.
+- Responses interleave with unsolicited events. Parse every line by longest matching prefix (`MV` vs `MVMAX`, `PSSWL` vs `PSSWL2`, `OPSML` vs `OPSMLALL`); never assume the next line answers the last query.
+- Lists end with an `END` token (`CVEND`, `SSLEV END`, `OPSML END`): collect, then swap in atomically.
+- Some queries need a space before `?` (`PSDYNEQ ?`, `SSLEV ?`) and some must not have one (`PW?`, `MV?`). Use the exact form from the reference tab.
+
+**HTTP, setup only** (port 8080 on the X3700H)
+
+- `/goform/Deviceinfo.xml`: model, MAC (for the unique ID), zones, the capability list (128 feature names on the X3700H), level and tone ranges. No telnet equivalent for MAC or capabilities.
+- `http://<host>:60006/upnp/desc/aios_device/aios_device.xml`: serial and firmware version (3.139.173 on the test unit).
+- `/NetAudio/art.asp-jpg`: album art for network sources, if now-playing is offered at all (see open questions).
+
+**Value encodings**
+
+- Volume: 0 to 98 in 0.5 steps, 80 = 0 dB, half steps written with a trailing 5 (`MV805` = +0.5 dB). The official library drops half steps when setting; don't.
+- Levels (`CV`, `PSCLV`, `PSSWL`, `PSSWL2`): 38 to 62, 50 = 0 dB, same half-step rule (`575` = +7.5 dB).
+- LFE: `PSLFE 05` means -5 dB (digits are attenuation). The custom integration has this backwards.
+
+**Full sync on connect** runs in nine ordered groups (core state, zones, source and mode lists, signal info, speakers, Audyssey, tone and surround, video, system); the exact query list is in the reference tab. Re-run subsets on triggers: a speaker preset change re-reads speakers, Audyssey and tone; a source or sound mode change re-reads signal info, speakers and the current mode list; an `OPSMLALL` push triggers `OPSML ?`.
+
+**Sound modes that need special handling** (verified on 2-channel PCM)
+
+| Shown as | Command that works | Receiver reports | Commands that are ignored |
+| --- | --- | --- | --- |
+| Dolby Audio - Dolby Surround | `MSDOLBY DIGITAL` | `DOLBY AUDIO-DSUR` | `MSDOLBY AUDIO-DSUR`, `MSDOLBY SURROUND` |
+| DTS Neural:X | `MSDTS SURROUND` | `NEURAL:X` | `MSNEURAL:X` |
+| Stereo, Multi Ch Stereo, Mono Movie, Virtual | `MSSTEREO`, `MSMCH STEREO`, `MSMONO MOVIE`, `MSVIRTUAL` | same names | none |
+
+Denon's FY21 sheet agrees: `MSDOLBY AUDIO-DSUR` and `MSNEURAL:X` appear only as responses, with no command example. On the X3700H, 18 `MS` strings can be sent and 45 are reported status only, so the library must keep those two sets separate. The working command can differ with Dolby or DTS input; capture it during milestone 1 for each input type before finalizing the table.
+
+**Settings that only apply in some states** (the receiver ignores them otherwise)
+
+- Dynamic EQ, Dynamic Volume, LFC and Reference Level: only when the active speaker preset has an Audyssey calibration. The receiver still reports MultEQ as Audyssey on an uncalibrated preset, so detect calibration by whether a Dynamic EQ change is accepted, and cache the result per preset.
+- Neural:X on DTS:X (`PSNEURAL`): only while a DTS:X track plays.
+- Center Spread (`PSCES`): only in Dolby Surround.
+- Tone control: only with Dynamic EQ off.
+- Dialog Level (`PSDIL`): never answered on the X3700H; use Center Level Adjust (`PSCLV`) instead.
+
+## Parity summary
+
+The new integration must cover everything both old ones expose: one row per entity, attribute and service, mapped to its protocol command, is in the **Parity checklist** tab. Treat that tab as the definition of done.
+
+|  | Official `denonavr` | Custom `denon_avr` 1.1.2 |
+| --- | --- | --- |
+| Entities | 1 media player (zones 2/3 off) | 130 enabled, 38 disabled: 2 media players, 7 sensors, 1 binary sensor, 49 selects, 21 switches, 47 numbers, 3 buttons |
+| Devices | 1 | 6 (main plus Audio, Speakers, Video, Picture, Graphic EQ sub-devices) |
+| Services | `get_command`, `set_dynamic_eq`, `update_audyssey` | none |
+| Options | show all sources, zone 2, zone 3, Audyssey refresh, use telnet | none |
+
+**Design choice:** one device per receiver (plus one per enabled zone), not six. Group settings by `entity_category` and naming instead of sub-devices.
+
+**Bugs in the old integrations not to copy** (found reading code and live state on the test unit)
+
+- Official: the volume setter drops half steps (-30.5 dB is sent as -31); the source list is re-fetched over HTTP on every `SS` event; telnet failures are logged at debug level and otherwise ignored.
+- Official and custom report different `volume_level` for the same -22 dB (0.58 vs 0.763). Pick one documented mapping (the official one, relative to the 0 to 98 scale) and keep it.
+- Custom: sound mode commands for Dolby Surround and Neural:X are ignored; Dialog Level uses `PSDIL`, which this receiver never answers; LFE sign is reversed; picture mode labels are paired with the wrong values (choosing "Off" would send a different mode); Zone 2 source shows `SLPOFF` because a sleep line is read as a source; Volume Limit shows unknown because the receiver's value (76) isn't in its option list.
+- Custom: no Subwoofer 2 entities at all, because its channel list comes from `Deviceinfo.xml`, which omits SW2. Build the channel list from `CV?` and `SSLEV ?` instead.
+- Custom: Audio delay maximum is 200 ms; the receiver allows 500.
+
+**Gaps neither covers** (also in the tab): speaker presets, Center and Sub 2 level adjust, IMAX settings, HDMI output resolution and video bypass, auto standby, 12 V trigger, Bluetooth transmitter, quick select store, next and previous sound mode, Zone 2 tone and levels, and a raw command service that returns the reply.
+
+## New capabilities beyond the existing integrations
+
+These are the gaps that users of the old integrations have to work around. Each must be a first-class entity or behaviour in the new integration.
+
+| Capability | What to build | Why |
+| --- | --- | --- |
+| Speaker presets | `select.speaker_preset` with the receiver's presets (1 and 2 on the X3700H); after a switch, run a full resync automatically | A preset switch changes many settings and the old integrations never re-read them, so today it takes a raw `SPPR` command and a reload of the whole custom integration |
+| Center and subwoofer level adjust | `number` entities for Center (`PSCLV`), Sub 1 (`PSSWL`) and Sub 2 (`PSSWL2`), -12 to +12 dB in 0.5 dB steps, kept current from `SSLEV` | Today read from the custom integration's diagnostics (admin only) and set with raw commands |
+| Sound mode selection that works | Map each display name to the command the receiver accepts for the current input, and confirm by the `MS` echo | The custom integration sends `MSDOLBY AUDIO-DSUR` and `MSDTS NEURAL:X`, which the receiver ignores; users have to send `MSDOLBY DIGITAL` and `MSDTS SURROUND` as raw commands |
+| Honest availability | Each setting entity knows when the receiver will accept it (Audyssey calibrated in this preset, Dynamic EQ on, DTS:X playing, Dolby Surround active) and raises a clear error instead of silently doing nothing, with the condition exposed as its own entity. `unavailable` is reserved for a lost connection (see `docs/ENTITIES.md`) | Users need to see which settings apply right now; otherwise a dashboard has to guess these rules itself and can only report a failure after a timeout |
+| Audyssey per preset | Detect whether the active speaker preset has an Audyssey calibration and expose it as a `binary_sensor` | The receiver still reports MultEQ as Audyssey on a preset with no calibration, so that value can't show which presets are calibrated |
+| Full lip sync range | `number` for audio delay covering the receiver's whole range (0 to 500 ms on the X3700H, per the spec) | The custom entity's max is lower, so longer delays need a raw `PSDELAY` command |
+| Speaker layout | A diagnostic `sensor` with the configured layout (for example `7.2.4`) derived from the channels the receiver reports | Today it can only be inferred from diagnostics; users want to see the channel count going out |
+| Output channels | A `sensor` for the channels actually driven right now, from the input format, sound mode and layout | Neither old integration reports this, so users have to work it out themselves |
+| Raw commands without a second integration | `denon_connect.send_command` service with an optional `wait_for` prefix and timeout, returning the response | Today goes through the official integration's `get_command` over HTTP |
+| Resync on demand | `denon_connect.resync` service and a diagnostic `button` | Today requires reloading the integration |
+
+## Test plan, acceptance criteria and milestones
+
+The build is done when every parity row passes on a test X3700H and no workarounds are needed.
+
+**Automated tests**
+
+- **Parser:** a test per command family, fed real lines recorded from the X3700H (capture them with a small script during milestone 1 and commit them as fixtures). Include unknown lines, partial lines split across reads, and bursts.
+- **Fake receiver:** a local asyncio TCP server that answers `?` queries from a state dict, echoes accepted commands, ignores the commands the real unit ignores (the cases in the protocol section), and can drop the connection on demand.
+- **Library:** resync on connect, reconnect with backoff, command confirm and timeout, speaker preset switch triggering a resync, sound mode command mapping.
+- **Integration:** config flow (manual, SSDP, already configured, cannot connect), reconfigure, options, entity creation per capability set, availability on disconnect, services, diagnostics redaction.
+
+**Acceptance on real hardware** (the maintainer runs these with the old integrations still installed for comparison)
+
+- [ ] Every row of the parity checklist shows the same value as the old integrations, or a documented better one.
+- [ ] Power, volume, mute, source and sound mode changes from the Denon app, the IR remote and the front panel appear in HA within 1 second.
+- [ ] Every sound mode in the current list can be selected from HA, with Dolby, DTS, PCM stereo and PCM multichannel sources.
+- [ ] Switching speaker presets updates Audyssey state, levels and layout within 10 seconds, with no reload.
+- [ ] Center and Sub levels match the Denon app after changes from either side.
+- [ ] A setting the receiver won't accept fails with a clear error, never silently, and the condition is visible on its own entity.
+- [ ] Unplugging the network for 2 minutes and reconnecting recovers on its own with correct state.
+- [ ] The Home Assistant log stays free of warnings in a week of normal use.
+
+**Milestones**
+
+1. **Library core:** connection, parser, state model, resync, recorded fixtures from the X3700H. No HA code yet.
+2. **Integration skeleton:** config flow, device, media player, sensors for signal info, diagnostics. Installable through HACS from the GitHub repo.
+3. **Settings:** all selects, numbers and switches from the parity checklist, with availability rules.
+4. **New capabilities:** speaker presets, levels, sound mode mapping, services.
+5. **Zones, discovery and polish:** zones 2/3, SSDP, options flow, translations, README.
+6. **Switch-over:** the test install moved to the new integration, old integrations removed, version 1.0.0 tagged.
+
+## Open questions and handoff notes
+
+**Open questions** (answer before or during milestone 1)
+
+- [x] Final names: Denon Connect (repo `denon-connect`, library `pydenonconnect`, domain `denon_connect`), owned by the `pixelpusher15` GitHub account.
+- [ ] Now-playing for network sources: the FY23 spec says HEOS-era receivers handle network control through the HEOS CLI (port 1255), not telnet. Check whether `NSE` lines arrive on the X3700H. If not, either add a small HEOS CLI client or leave now-playing to Music Assistant and the HEOS integration.
+- [ ] Which command selects each upmixer when the input is Dolby or DTS rather than PCM (capture live).
+- [ ] `OPINF` and other undocumented queries: probe on the X3700H before relying on them.
+- [ ] Graphic EQ and video setup values that only exist on the receiver's HTTPS web config (port 10443): in scope for 1.0, or later?
+- [x] Zones are child devices (`docs/ENTITIES.md`).
+- [ ] Marantz support: claim it in the README only after someone tests a Marantz unit.
+- [ ] Source documents for the missing model years (see `docs/protocol/README.md`). Marantz support depends on these.
+
+**Handoff notes for Claude Code**
+
+- Start the repo with this doc exported as `docs/SPEC.md` and its two tabs as `docs/PROTOCOL.md` and `docs/PARITY.md`. Denon's source documents live in `docs/specs/`, which is gitignored because some are marked confidential. `docs/specs/denon-fy21-protocol.xlsx` has a column for the AVR-X3700H and is the primary source for it. Facts from these documents are in `docs/protocol/`.
+- Write a `CLAUDE.md` that points at those files and states the hard rules: no Home Assistant imports in the library, every setter waits for its echo, every fact about the receiver comes from the spec, the reference tab or a recorded fixture.
+- Milestone 1 starts with a capture script that connects to the real receiver, runs the full sync and logs every line to `tests/fixtures/x3700h/`. It also sends every query in `docs/protocol/catalog.csv` that any model supports, and records which ones the receiver answers. Denon's model columns aren't the last word: FY21 marks `PSCES` unavailable on the X3700H, yet it works in Dolby Surround. It sends queries only. Any test that changes a setting on the real receiver must read the value first and restore it afterwards, and must not run during someone's viewing session without asking first.
+- Confirm the receiver's IP with the maintainer rather than scanning the network.
+- Useful references, read for behaviour, not copied: `denonavr` 1.3.3 on PyPI (MIT) and `github.com/LaserGuruGuy/denon_avr` v1.1.2 (check its license before reusing anything).
+- Keep the old integrations installed until the switch-over milestone; the receiver accepts the extra connection.

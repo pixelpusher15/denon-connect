@@ -1,0 +1,354 @@
+Target unit: Denon AVR-X3700H (firmware 3.139.173, AIOS 4.025, receiver type `avr-x-2016`, 2 zones). Facts only.
+
+## Source tags
+
+| Tag | Meaning |
+| --- | --- |
+| `[S21]` | Denon FY21 AVR protocol V02 (`docs/specs/denon-fy21-protocol.xlsx`). Model columns: X6700H, X4700H, X3700H, X2700H, S960H. **Primary source for the X3700H.** |
+| `[S23 n/15]` | Denon FY23 (CY2022) AVR protocol V02, page n of 15 (`docs/specs/denon-fy23-protocol.pdf`). Model columns: A1H, X4800H, X3800H, X2800H, S970H. |
+| `[S17]` | Denon FY17 AVR protocol (`docs/specs/denon-fy17-protocol.pdf`), models X8500H … S730H. |
+| `[LIB file]` | Official library `denonavr` 1.3.3 (`denonavr 1.3.3 (PyPI)`). |
+| `[HA file]` | HA core `homeassistant/components/denonavr` (dev branch, fetched 2026-11-07; manifest pins `denonavr==1.3.3`). |
+| `[CUS file]` | LaserGuruGuy `denon_avr` 1.1.2 (`github.com/LaserGuruGuy/denon_avr v1.1.2`). "verified live" claims inside that code are the author's, on an X3600H unless stated. |
+| `[LIVE-A]` | Verified live on a test AVR-X3700H. |
+| `[LIVE-D]` | Observed in Home Assistant state and diagnostics for a test AVR-X3700H. |
+| `[UNDOC]` | Token not in either Denon PDF; known only from code or live behaviour. |
+
+---
+
+## 1. Transport
+
+### 1.1 Telnet / IP control
+
+| Item | Value | Source |
+| --- | --- | --- |
+| Port | TCP 23 | \[S23 2/15\] |
+| Line terminator | CR (0x0D) both directions; no LF | \[S23 3/15\]; both libs split on `\r` \[LIB api.py\] \[CUS transport/telnet.py\] |
+| Character set | Commands ASCII 0x20–0x7F. NSE/now-playing lines are UTF-8 | \[S23 3/15\], \[S17 NSE\] |
+| Max message length | 135 bytes; PARAMETER ≤ 25 chars | \[S23 2/15, 3/15\] |
+| Structure | `COMMAND(2 chars) + PARAMETER + CR`; query = `COMMAND + ? + CR` (some families need a space before `?`, see tables) | \[S23 3/15\] |
+| Command spacing | Send COMMANDs at ≥ 50 ms intervals | \[S23 3/15\] |
+| After `PWON` | Wait 1 s before the next command | \[S23 4/15 J\] |
+| RESPONSE timing | Within 200 ms of a `?` request | \[S23 3/15\] |
+| EVENT timing | Within 5 s of a state change (front panel, remote, other client, or our own command) | \[S23 3/15\] |
+| Echo | A set command produces an EVENT identical in form to the command (`<-` in the spec) | \[S23 3/15, 5/15+\] |
+| No-op / not applicable | Receiver silently ignores commands that don't apply in the current state or that set the current value: no echo, no error. Confirm a setter only by its echo/event, with a timeout | \[LIVE-A\]; \[CUS doc §"Adding a command"\] |
+| Re-set same MS | Re-sending the current surround mode DOES return an MS event; re-setting channel volume does not | \[S23 4/15 E\] |
+| MS change order | On a mode change the receiver first returns the *current* mode, then the new mode | \[S23 4/15 F\] |
+| Source change side effects | On input change, MS and CV of used channels are pushed as EVENTs only if they changed | \[S23 4/15 B–D\] |
+| Commands during events | A COMMAND can be received while the AVR is sending EVENTs | \[S23 4/15 A\] |
+| Multiple clients | Several telnet clients can be connected simultaneously (both HA integrations run side by side) | \[LIVE-A\]. (HA's own UI text still claims "Only one Telnet connection … at a time" \[HA strings.json\], which is wrong for this unit.) |
+| Network standby | Setup > Network > Network Control must be "Always On" for control in standby | \[S23 2/15\] |
+| HEOS-era network ops | Network (NS\*\*\*) operations on HEOS-era models are done through the HEOS CLI, not telnet | \[S23 1/15\]; NS family marked `---` for all FY17 models \[S17\] |
+| RS-232 | 9600 bps, 8N1, DB-9 female DCE, half duplex | \[S23 1/15\] |
+
+### 1.2 How the two existing implementations run telnet
+
+| Behaviour | Official `denonavr` 1.3.3 | Custom `denon_avr` 1.1.2 |
+| --- | --- | --- |
+| Connect | `loop.create_connection(host, 23)`, 2 s timeout (HA passes 5 s) \[LIB api.py\] \[HA const.py\] | `asyncio.open_connection`, 5 s timeout \[CUS avr/const.py\] |
+| Send pacing | One command at a time under a lock; after each write waits for a reply whose 2–5 char event prefix matches the command's (`_send_confirmation_callback`), timeout 2 s (0.2 s during resync). Unconfirmed → logs debug and continues \[LIB api.py\] | Queue + fixed 100 ms gap (`COMMAND_SPACING=0.10`), no confirmation \[CUS avr/const.py, telnet.py\] |
+| Keepalive | Every 30 s: if no RX for > 30 s send `PW?`; if no RX for > 60 s force reconnect \[LIB api.py `_MONITOR_INTERVAL=30`\] | If idle (no RX and no TX) ≥ 30 s queue `PW?` \[CUS telnet.py\] |
+| Reconnect | Backoff 0.5 s doubling to 30 s; on reconnect re-runs full query list \[LIB api.py\] | Backoff 1 s doubling to 60 s; on connect runs `_resynchronise()` (full query list) \[CUS telnet.py, device.py\] |
+| Re-query triggers | None beyond reconnect (state is event-driven) | Coalesced re-query groups: on `MS`/`SI` → audio info (1.0 s) and speaker/channel (`CV?`, `SSLEV ?`, `SSSPC ?`, `SSCFR ?`, `SSSDE ?`, 1.2 s); on `SSINFAI*`/`SYSDA` → `OPSMLALL ?`, `OPSML ?` (1.0 s); after `OPSMLALL END` push → `OPSML ?` \[CUS protocol\_profile.json `refresh`, device.py\] |
+| Speaker preset change | No handling | No handling; resync only on reconnect. After `SPPR` change a full re-query is needed \[LIVE-A\] |
+| HTTP fallback | Every telnet setter has an HTTP equivalent via `/goform/formiPhoneAppDirect.xml?<cmd>` used when telnet unavailable \[LIB const.py\] | 60 s poll of `formMainZone_MainZoneXmlStatusLite.xml` (8080) recovers power/mute/source/volume while telnet is down \[CUS device.py, goform.py\] |
+
+### 1.3 Other network endpoints
+
+| Port / proto | Endpoint | Yields | Used by | Telnet replacement? |
+| --- | --- | --- | --- | --- |
+| 80 HTTP | `/goform/Deviceinfo.xml` | Probed first for type `avr-x` (pre-2016); not AVR-X on the X3700H, so lib falls through to 8080 | \[LIB foundation.py `async_identify_receiver`, r\_types=\[AVR\_X(80), AVR\_X\_2016(8080)\]\] | n/a |
+| 8080 HTTP | `/goform/Deviceinfo.xml` | ModelName, MacAddress, CommApiVers, DeviceZones, `FuncName` capability tree (128 FuncNames on X3700H \[LIVE-D\]), per-zone InputSource list (FuncName/DefaultName), FavoriteStation, Channel Level `Ch` list with MinRange/MaxRange/DefaultValue/Step and DispName, ToneControlSet\_AVR Bass/Treble ranges, Volume block (MaxValue, StepValue, Absolute↔Relative table), SoundMode genre list, option DispName labels | Lib: type detection, source list. Custom: identity, MAC (unique id), capability gating, ranges, labels | Partial. Sources: `SSFUN ?`/`SSSOD ?`. Channels: `SSLEV ?`/`SSSPC ?`. Genres: `OPSMLALL ?`. **No telnet equivalent known for MAC, model name, FuncName gating or published dB ranges.** `receiver_port` 8080 \[LIVE-D official diagnostics\] |
+| 8080 HTTP POST | `/goform/AppCommand.xml` | `<tx><cmd id="1">X</cmd>…</tx>`; max 5 `cmd` per `tx`, multiple `tx` roots allowed in one body. Tags used: GetFriendlyName, GetAllZonePowerStatus, GetAllZoneMuteStatus, GetAllZoneSource, GetAllZoneVolume, GetAutoStandby, GetDimmer, GetECO, GetSurroundModeStatus, GetToneControl, SetToneControl, GetRenameSource, GetDeletedSource | \[LIB appcommand.py, api.py\] (only used when telnet unhealthy, plus at setup for friendly name and source renames) | Yes, all except friendly name: `PW?/ZM?/Z2?`, `MU?`, `SI?`, `MV?`, `STBY?`, `DIM ?`, `ECO?`, `MS?`, `PSTONE CTRL ?`/`PSBAS ?`/`PSTRE ?`, `SSFUN ?`, `SSSOD ?`. Friendly name: `NSFRN` listed by \[CUS doc §13\] as "\[\~\]", unverified |
+| 8080 HTTP POST | `/goform/AppCommand0300.xml` | `<cmd id="3"><name>GetAudyssey</name><list><param name="dynamiceq\|reflevoffset\|dynamicvol\|multeq"/></list>`; returns values (AppCommand codes: MultEQ 0 Off/1 Flat/2 L/R Bypass/3 Reference; RefLev 0/1/2/3 = 0/5/10/15 dB; DynVol 0–3 Off/Light/Medium/Heavy) plus a `control` attribute per param. `SetAudyssey` writes; reply `<cmd>OK</cmd>` | \[LIB audyssey.py, appcommand.py, const.py\]; HA `update_audyssey` option/service | Yes: `PSMULTEQ: ?`, `PSDYNEQ ?`, `PSREFLEV ?`, `PSDYNVOL ?`. The `control` attribute (whether the setting is currently adjustable) has no known telnet equivalent |
+| 8080 HTTP | `/goform/formMainZone_MainZoneXmlStatus.xml`, `formMainZone_MainZoneXml.xml[?ZoneName=…]` | Power, ECO, sound mode, renamed/deleted sources (non-AppCommand receivers) | \[LIB foundation.py, input.py, soundmode.py\] — not used for avr-x-2016 | Yes |
+| 8080 HTTP | `/goform/formMainZone_MainZoneXmlStatusLite.xml`, `formZone{n}_Zone{n}XmlStatusLite.xml` | Power, InputFuncSelect, Mute, MasterVolume (relative dB), **VolumeDisplay** (Absolute/Relative) | \[CUS goform.py\] 60 s poll | Yes: `SSVCTZMADIS` reports display scale \[CUS profile, author-verified live\] |
+| 8080 HTTP | `/goform/formNetAudio_StatusXml.xml` (`szLine/value[1..5]`), `formTuner_TunerXml.xml`, `formTuner_HdXml.xml` | Now-playing text, tuner band/frequency | \[LIB input.py\] — **skipped for avr-x-2016** (`async_update_media_state` only syncs power) | NSE/TF/HD telnet (see §3.15); HEOS CLI |
+| 8080 HTTP | `/NetAudio/art.asp-jpg?{hash}` | Album art JPEG; hash only busts cache | \[LIB const.py `ALBUM_COVERS_URL`, port = api.port\] | HEOS CLI `image_url` |
+| 8080 HTTP | `/img/album%20art_S.png` | Static tuner art | \[LIB const.py\] | — |
+| 8080 HTTP POST | `/NetAudio/index.put.asp` form `cmd0=PutNetAudioCommand/CurUp\|CurDown`, `cmd1=aspMainZone_WebUpdateStatus/`, `ZoneName=MAIN ZONE` | Previous/next track; **always HTTP, even with telnet** | \[LIB input.py\] | HEOS `play_previous`/`play_next` |
+| 8080 HTTP | `/goform/formiPhoneAppDirect.xml?<telnet cmd>`; `formiPhoneAppPower.xml?1+PowerOn\|PowerStandby`; `formiPhoneAppVolume.xml?1+-50.0`; `formiPhoneAppMute.xml?1+MuteOn\|MuteOff` | HTTP tunnel for telnet commands | \[LIB const.py\]; HA `get_command` service sends any path | Native telnet |
+| 8080 HTTP | (custom) goform now-playing endpoints "answer HTTP 403 on HEOS-era firmware" | — | \[CUS doc §13\] (not re-verified) | HEOS CLI |
+| 60006 HTTP | `/upnp/desc/aios_device/aios_device.xml` | manufacturer, modelName (`Denon AVR-X3700H` \[LIVE-D\]), serialNumber (`[redacted]`), friendlyName, firmware\_version (`3.139.173`), modelNumber (`Aios 4.025`), firmwareRevision | Lib (avr-x-2016 description URL), custom (firmware/serial) | **No telnet equivalent** |
+| 8080 HTTP | `/description.xml` | Same, for `avr`/`avr-x` types | \[LIB const.py DESCRIPTION\_TYPES\] | — |
+| 10443 HTTPS (self-signed) | `GET /ajax/<section>/get_config?type=<id>[&opt1=<ch>&opt2=0]` and `GET /ajax/<section>/set_config?type=<id>&data=<url-encoded XML>` (POST rejected with 400) | Setup-menu values with no telnet token: graphic-EQ bands (audio type 10), video setup (video type 1 availability map, 3 HDMI setup, 7 OSD, 8 4K signal format, 9 TV format), speakers (type 2 AmpType/AssignMode/FloorLayout/HeightSpeaker). Audio types 2 center level, 3 sub level, 4 surround parameter, 5 restorer, 6 delay + auto lip sync, 9 Audyssey, 11 bass sync, 12 dialog level, 13 DAC filter, 14 Dirac | \[CUS doc §17, webconfig.py, video\_config.py, graphic\_eq.py\] | Only partially (see notes per family) |
+| 1255 TCP | HEOS CLI, `\r\n`-terminated JSON | `heos://system/register_for_change_events?enable=on`, `player/get_players` (first pid), `player/get_now_playing_media?pid=` (song/station, artist, album, image\_url, type), `player/get_play_state`, `player/set_play_state?state=play\|pause\|stop`, `player/play_next`, `player/play_previous`; events `event/player_state_changed`, `event/player_now_playing_changed` | \[CUS transport/heos.py\] | — |
+| 1256 TCP | Length-framed binary/JSON (marker 'T', u16 length, segment bytes, 10-char command, data, sum-mod-256 checksum) | Speaker setup / calibration data; entering a calibration session interrupts playback | \[CUS transport/tcp\_client.py\] — present in code but **not used** by the device class | — |
+| 1900 UDP | SSDP M-SEARCH to 239.255.255.250, MX 2, ST `ssdp:all`, `upnp:rootdevice`, `urn:schemas-upnp-org:device:MediaRenderer:1` | Discovery | \[LIB ssdp.py\] | — |
+
+---
+
+## 2. Value encodings
+
+| Encoding | Rule | Examples | Source |
+| --- | --- | --- | --- |
+| Master volume (MV, Z2, Z3) | Absolute 0–98 in 0.5 steps; 2 digits for whole, 3 digits with trailing `5` for half; `80` = 0 dB; `00` = "---" (min). Relative dB = abs − 80 | `MV98`=+18.0, `MV805`=+0.5, `MV80`=0, `MV795`=−0.5, `MV005`=−79.5, `MV00`=min | \[S23 4/15 I, 10/15 Volume\_CMD\] |
+| `MVMAX nn` | Unsolicited companion of MV; current maximum (volume limit). Undocumented. Lib ignores it; custom uses it as the 0..1 ceiling | `MVMAX 76` (raw max 76 \[LIVE-D\]) | \[LIB api.py\], \[CUS parser.py\] \[UNDOC\] |
+| Levels (CV, PSSWL\*, PSCLV, Z2CV\*) | 38–62 ↔ −12..+12 dB, 50 = 0 dB, 0.5 dB steps with trailing `5`; subwoofer `00` = off | `575` = +7.5 dB, `455` = −4.5 dB | \[S23 5/15, 7/15\]; \[LIVE-A\] for PSCLV/PSSWL/PSSWL2 |
+| Tone (PSBAS/PSTRE) | 00–99, 50 = 0 dB, operable 44–56 (−6..+6), 1 dB step | `PSBAS 53` = +3 dB | \[S23 6/15\]; lib sends `value+44` for 0..12 \[LIB tonecontrol.py\] |
+| Zone tone (Z2PSBAS/TRE) | 40–60 = −10..+10 dB |  | \[S23 9/15\] |
+| LFE (PSLFE) | 00 = 0 dB, 10 = −10 dB (positive digits mean attenuation) | `PSLFE 05` = −5 dB | \[S23 7/15\]; lib negates on parse \[LIB volume.py\] |
+| Delay (PSDELAY) | 3 digits, ms | `PSDELAY 024` | \[S23 7/15\], \[LIVE-A\], value 24 observed \[LIVE-D\] |
+| Picture (PVCN/PVBR/PVST) | 3 digits 000–100, 050 = 0 |  | \[S23 7/15\] |
+| Distances (SSSDE) | 4 digits, metres × 100 | `0310` = 3.10 m | \[CUS profile\] \[UNDOC\] |
+| Crossover (SSCFR, PSIMAXHPF) | 3 digits Hz; grid 040 060 080 090 100 110 120 150 180 200 250 |  | \[S23 7/15\] (IMAX), \[CUS profile\] |
+| Sleep (SLP, Z2SLP) | `OFF` or 001–120 minutes, 3 digits | `SLP010` | \[S23 6/15\] |
+| Tuner freq | 6 digits; ≥ 050000 = AM kHz×100, < 050000 = FM MHz×100 | `TFAN105000` | \[S23 8/15\] |
+| No signal | `NON` in SSINFAI\* / SSSPC |  | \[CUS profile\] |
+| List terminator | `END` (e.g. `CVEND`, `SSLEV END`, `OPSML END`) |  | \[S23 5/15 CV\], \[CUS profile\] |
+
+---
+
+## 3. Command families (home theater relevant)
+
+Columns: **Set** = command(s); **Query** = request form exactly as specced; **Event/response** = reply form; models per \[S23\] unless noted.
+
+### 3.1 Power
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| System power (all zones) | `PWON`, `PWSTANDBY` | `PW?` | `PWON`/`PWSTANDBY` |  | \[S23 5/15\]. Wait 1 s after PWON. Lib uses PW only when DeviceZones = 1 \[LIB foundation.py\] |
+| Main zone power | `ZMON`, `ZMOFF` | `ZM?` | `ZMON`/`ZMOFF` |  | \[S23 5/15\] |
+| Zone 2 / 3 power | `Z2ON/OFF`, `Z3ON/OFF` | `Z2?`, `Z3?` | `Z2ON` … |  | Z2 needs Amp Assign = Zone2 on some models \[S23 9/15 @10/@11\]. X3700H: 2 zones \[LIVE-D\]. `Z2?` returns power, source and volume lines (custom relies on this; \[CUS device.py\]) |
+
+### 3.2 Volume & mute
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Master volume | `MVUP`, `MVDOWN`, `MVnn[5]` | `MV?` | `MVnn[5]` + `MVMAX nn` | §2 | \[S23 5/15\]. Lib telnet setter `MV{int(dB+80):02d}` **drops half-steps** \[LIB volume.py\] |
+| Mute | `MUON`, `MUOFF` | `MU?` | `MUON/OFF` |  | \[S23 5/15\] |
+| Zone 2/3 volume | `Z2UP/DOWN`, `Z2nn[5]` | `Z2?` | `Z2nn` | 00–98, 80 = 0 dB | \[S23 9/15\] |
+| Zone 2/3 mute | `Z2MUON/OFF` | `Z2MU?` | `Z2MUON/OFF` |  | \[S23 9/15\] |
+| Volume display scale | `SSVCTZMADIS REL\|ABS` | `SSVCTZMA ?` | `SSVCTZMADIS REL` … | REL/ABS | \[UNDOC\] \[CUS profile, author-verified\] |
+| Volume limit | `SSVCTZMALIM OFF\|060\|070\|080` | `SSVCTZMA ?` | `SSVCTZMALIM …` |  | \[UNDOC\] \[CUS profile\]. X3700H reports value `76` which is not in that set \[LIVE-D\] — option set incomplete/uncertain |
+| Muting level | `SSVCTZMAMLV MUT\|040` | `SSVCTZMA ?` |  | Full / −40 dB | \[UNDOC\] \[CUS profile\] |
+| Power-on level | `SSVCTZMAPON LAST\|MUT\|nnn` | `SSVCTZMA ?` |  |  | \[UNDOC\] \[CUS doc §2\], not implemented anywhere |
+| Balance | `BLRnn`/`BLLnn`, `BLLEFT/RIGHT` | `BL?` |  | L12..0..R12 | Not on any listed AVR \[S23 5/15\] |
+
+### 3.3 Inputs, renames, video select
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Input select | `SI<code>` | `SI?` | `SI<code>` | PHONO CD DVD BD TV SAT/CBL MPLAY GAME GAME1 GAME2 TUNER HDRADIO(NA) 8K AUX1–AUX7 NET BT; legacy (S17): USB/IPOD, SERVER, FAVORITES, IRADIO, IPD, IRP, FVP, PANDORA, SIRIUSXM | \[S23 5/15\], \[S17\]. `SIGAME` → responds `SIGAME1` on FY23. X3700H codes in use: DVD BD TV SAT/CBL MPLAY GAME AUX1 CD 8K PHONO TUNER NET \[LIVE-D SSFUN\]. HEOS favourites via `ZM<FAVORITEn>` \[LIB input.py\] |
+| Source rename list | — | `SSFUN ?` | `SSFUN<code> <name>` per input, then `SSFUN END` |  | \[UNDOC\] \[CUS profile\]. Live: each renamed input reports its custom name \[LIVE-D\] |
+| Source use/delete | — | `SSSOD ?` | `SSSOD<code> USE\|DEL` |  | \[UNDOC\] \[CUS profile\]. Live: CD, PHONO, TUNER = DEL \[LIVE-D\]. Any `SS*` event makes the lib re-fetch sources over HTTP \[LIB input.py `_input_func_update_callback`\] |
+| Audio input mode | `SDAUTO\|HDMI\|DIGITAL\|ANALOG\|7.1IN\|NO` | `SD?` | `SD…`; `SDARC`, `SDEARC`, `SDNO` are EVENT-only |  | \[S23 6/15\]. Live: `AUTO` \[LIVE-D\] |
+| Video select | `SV<source>`, `SVON`, `SVOFF` | `SV?` | `SV…` |  | \[S23 6/15\]. Live: `OFF` \[LIVE-D\] |
+
+### 3.4 Sound modes (MS) and introspection (OPSML)
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Sound mode | `MS<mode>` | `MS?` | `MS<reported mode>` | see list below | \[S23 6/15\] |
+| Genre | `MSMOVIE`, `MSMUSIC`, `MSGAME`, `MSPURE DIRECT` (plain `PURE` fails) | `SSSMG ?` | `SSSMG MOV\|MUS\|GAM\|PUR` |  | \[LIVE-A\]; \[CUS profile\] \[UNDOC SSSMG\] |
+| Previous/next mode | `MSLEFT`, `MSRIGHT` | — | new `MS…` |  | \[S23 6/15\] |
+| Selectable modes, current context | — | `OPSML ?` | `OPSML<digits><Display name>` lines, trailing digit `1` = selected; `OPSML END`. Includes context modes such as Auto |  | \[UNDOC\] \[LIVE-A\]; format \[CUS parser.py\] |
+| All modes, all genres | — | `OPSMLALL ?` | `OPSMLALL <GEN><2-digit group><flag><Display name>` e.g. `OPSMLALL MOV071Virtual`; `OPSMLALL END`. **Pushed unsolicited when context changes**; OPSML is never pushed |  | \[UNDOC\] \[LIVE-A\]; \[CUS device.py\] |
+| Other `OP*` info | — | `OPINF…` |  |  | \[UNDOC\] Mentioned in brief; **no local source documents it**. Probe before relying on it |
+| All Zone Stereo | `MNZST ON\|OFF` | `MNZST?` (no space, per spec) | `MNZST ON\|OFF`; while active `MS` reports `ALL ZONE STEREO` |  | \[S23 7/15\]. Custom queries `MNZST ?` (with space) and reports it returns nothing; it derives state from MS \[CUS profile\] — the missing space may be the cause (unverified) |
+| Quick select recall | `MSQUICK1`…`MSQUICK5` | `MSQUICK ?` | `MSQUICKn` (`0` = none/modified) | X3700H has 4 (FuncNames Quick Select1–4) \[LIVE-D\] | \[S23 5/15\] |
+| Quick select store | `MSQUICKn MEMORY` |  |  |  | \[S23 5/15\] |
+| Quick select names | — | `SSQSNZMA ?` | `SSQSNZMAQS<n> <name>` … `END` |  | \[UNDOC\] \[CUS profile\]. Live names "Quick Select 1–4" \[LIVE-D\] |
+| Smart select (Marantz) | `MSSMARTn[ MEMORY]` | `MSSMART ?` |  |  | \[LIB const.py\] |
+
+**MS reported vs. accepted tokens (X3700H, 2-ch PCM input):**
+
+| Display (OPSML) | Command that works | Reported via MS | Source |
+| --- | --- | --- | --- |
+| Stereo | `MSSTEREO` | `STEREO` | \[LIVE-A\] |
+| Dolby Audio - Dolby Surround | `MSDOLBY DIGITAL` | `DOLBY AUDIO-DSUR` | \[LIVE-A\]. `MSDOLBY AUDIO-DSUR` (custom's override) and `MSDOLBY SURROUND` are **not accepted** \[LIVE-A\] |
+| DTS Neural:X | `MSDTS SURROUND` | `NEURAL:X` \[LIVE-D\] | \[LIVE-A\]. `MSNEURAL:X` **not accepted** \[LIVE-A\] although listed X for FY23 models \[S23 6/15\] |
+| Multi Ch Stereo | `MSMCH STEREO` | `MCH STEREO` | \[LIVE-A\] |
+| Mono Movie | `MSMONO MOVIE` |  | \[LIVE-A\] |
+| Virtual | `MSVIRTUAL` |  | \[LIVE-A\] (spec shows VIRTUAL only for A1H) |
+| Rock Arena / Jazz Club / Matrix / Video Game | `MSROCK ARENA`, `MSJAZZ CLUB`, `MSMATRIX`, `MSVIDEO GAME` |  | \[S23 6/15\]; not live-verified |
+| Direct / Pure Direct | `MSDIRECT`, `MSPURE DIRECT` | `DIRECT`, `PURE DIRECT` (also `DSD DIRECT`…) | \[S23 6/15\]; PURE DIRECT author-verified \[CUS profile\] |
+| Auto | `MSAUTO` |  | \[S23 6/15\]; appears only in OPSML context lists |
+
+Live OPSMLALL list on 2-ch PCM: Stereo, Dolby Audio - Dolby Surround, DTS Neural:X, Multi Ch Stereo, Mono Movie, Virtual, Rock Arena, Jazz Club, Matrix, Video Game, Direct, Pure Direct. OPSML (Movie group): first six \[LIVE-D\]. The list is signal-dependent.
+
+Reported-only MS strings on FY23 (from \[S23 6/15\], X = supported): `DOLBY ATMOS`, `DOLBY AUDIO-DD`, `DOLBY AUDIO-DD+DSUR`, `DOLBY AUDIO-DD+NEURAL:X`, `DOLBY AUDIO-DD+`, `DOLBY AUDIO-DD+ +DSUR`, `DOLBY AUDIO-DD+ +NEURAL:X` (spec also misspells `NERUAL:X`), `DOLBY AUDIO-TRUEHD`, `DOLBY AUDIO-TRUEHD+DSUR`, `DOLBY AUDIO-TRUEHD+NEURAL:X`, `MULTI CH IN`, `M CH IN+DSUR`, `MULTI CH IN 7.1`, `M CH IN+NEURAL:X`, `M CH IN+VIRTUAL:X`, `MPEG-H`, `DTS SURROUND`, `NEURAL:X`, `VIRTUAL:X`, `IMAX DTS`, `IMAX DTS+NEURAL:X`, `IMAX DTS+VIRTUAL:X`, `DTS+DSUR`, `DTS+NEURAL:X`, `DTS+VIRTUAL:X`, `DTS EXPRESS`, `DTS HD`, `DTS HD+DSUR`, `DTS HD+NEURAL:X`, `DTS HD+VIRTUAL:X`, `DTS:X`, `DTS:X+VIRTUAL:X`, `IMAX DTS:X`, `IMAX DTS:X+VIRTUAL:X`, `AURO3D`, `AURO2DSURR`, `MCH STEREO`, `ROCK ARENA`, `JAZZ CLUB`, `MONO MOVIE`, `MATRIX`, `VIDEO GAME`, `ALL ZONE STEREO`. Older strings (S17/lib map): `DOLBY D+DS`, `DOLBY HD+DS`, `DTS+DS`, `DOLBY SURROUND`, `AUDYSSEY DSX`, PLII/NEO:6 variants. The lib maps all of these to 23 generic keys \[LIB const.py `SOUND_MODE_MAPPING`\].
+
+### 3.5 Surround parameters (PS)
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| DTS Neural:X on DTS content | `PSNEURAL ON\|OFF` | `PSNEURAL ?` | same |  | Only applies while a DTS:X track plays \[LIVE-A\] |
+| Center spread | `PSCES ON\|OFF` | `PSCES ?` |  |  | Only in Dolby Surround mode \[LIVE-A\] |
+| Speaker virtualizer | `PSSPV ON\|OFF` | `PSSPV ?` |  |  | \[S23 7/15\] |
+| Effect speaker selection | `PSSP:FL\|HF` | `PSSP: ?` |  | Floor / Height&Floor | A1H/X4800H/X3800H \[S23 6/15\] |
+| Effect level | `PSEFF UP\|DOWN\|nn` | `PSEFF ?` |  | 1–15 | DSP modes only \[S23 7/15\] |
+| Dialog control | `PSDIC UP\|DOWN\|nn` | `PSDIC ?` |  | 0–6 | \[S23 7/15\] |
+| Dialog enhancer | `PSDEH OFF\|LOW\|MED\|HIGH` | `PSDEH ?` |  |  | \[S23 6/15\]. X3700H has no DialogEnhancer FuncName \[LIVE-D\] |
+| Dialog level adjust | `PSDIL ON\|OFF\|UP\|DOWN\|nn` | `PSDIL ?` |  | 38–62 | \[S17\] only. **Not answered on X3700H** (custom entity stays unknown \[LIVE-D\]); use PSCLV |
+| Center level adjust | `PSCLV UP\|DOWN\|nn` | `PSCLV ?` | `PSCLV nn[5]` | 38–62, 50 = 0 dB, half steps `575` | \[LIVE-A\] (spec marks `---` for FY23 models \[S23 7/15\]). X3700H Deviceinfo names the `DialogLevel` feature "Center Level Adjust", range −12..+12 step 0.5 \[LIVE-D\] |
+| Cinema EQ | `PSCINEMA EQ.ON\|OFF` | `PSCINEMA EQ. ?` |  |  | Note the embedded `.` \[S23 7/15\] |
+| DRC | `PSDRC AUTO\|LOW\|MID\|HI\|OFF` | `PSDRC ?` |  |  | \[S23 7/15\] |
+| Audio restorer | `PSRSTR OFF\|LOW\|MED\|HI` | `PSRSTR ?` |  |  | \[S23 7/15\] |
+| Room size | `PSRSZ S\|MS\|M\|ML\|L` | `PSRSZ ?` |  |  | \[S23 7/15\]; live `M` \[LIVE-D\] |
+| Delay time (DSP) | `PSDEL UP\|DOWN\|nnn` | `PSDEL ?` |  | 0–300 ms; 0–60 ms 3 ms/step, >60 ms 10 ms/step | \[S23 7/15\] |
+| Audio delay (lip sync) | `PSDELAY UP\|DOWN\|nnn` | `PSDELAY ?` | `PSDELAY nnn` | 000–999 wire; operable 0–500 (FY16+) | \[S23 7/15\]. Live 24 ms \[LIVE-D\]; custom number max 200 step 10 is below the receiver's range \[LIVE-A\] |
+| Auto lip sync | `SSHOSALS ON\|OFF` | `SSHOSALS ?` (lib queries `SSHOS ?`) |  |  | \[UNDOC\]; lib marks Marantz-only, custom exposes on X3700H (`AutoLipSync` FuncName present \[LIVE-D\]) |
+| IMAX | `PSIMAX AUTO\|OFF` | `PSIMAX ?` |  |  | A1H/X4800H/X3800H \[S23 7/15\]. X3700H advertises `IMAX`, `IMAXAudioSettings` \[LIVE-D\] |
+| IMAX audio settings | `PSIMAXAUD AUTO\|MANUAL`; `PSIMAXHPF nnn` (040–250); `PSIMAXLPF nnn` (080–250); `PSIMAXSWM ON\|OFF`; `PSIMAXSWO L+M\|LFE` | `… ?` |  |  | \[S23 7/15\] |
+| Auro-3D | `PSAUROPR SMA\|MED\|LAR\|SPE\|MOV`, `PSAUROST nn` (1–16), `PSAUROMODE DRCT\|EXP` | `… ?` |  |  | \[S23 7/15\]; lib's HTTP URL misspells `PSAUROMODEM` \[LIB const.py\] |
+| DSX / stage | `PSDSX`, `PSSTW nn`, `PSSTH nn` |  |  |  | \[S17\] only |
+| Front speaker A/B | `PSFRONT SPA\|SPB\|A+B` | `PSFRONT?` (no space) |  |  | Needs Amp Assign = Front B \[S23 6/15\] |
+
+### 3.6 Audyssey / room correction
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MultEQ | `PSMULTEQ:AUDYSSEY\|BYP.LR\|FLAT\|OFF` | `PSMULTEQ: ?` | `PSMULTEQ:AUDYSSEY` | Reference / L/R Bypass / Flat / Off | \[S23 7/15\]. `MANUAL` in custom profile is unverified. X3700H = MultEQ XT32 \[LIVE-D\]. On a speaker preset with no Audyssey calibration, `PSMULTEQ:` still reports `AUDYSSEY` \[LIVE-A\] |
+| Dynamic EQ | `PSDYNEQ ON\|OFF` | `PSDYNEQ ?` |  |  | Ignored when the active speaker preset has no Audyssey calibration \[LIVE-A\] |
+| Reference level offset | `PSREFLEV 0\|5\|10\|15` | `PSREFLEV ?` |  | dB | \[S23 7/15\] |
+| Dynamic volume | `PSDYNVOL HEV\|MED\|LIT\|OFF` | `PSDYNVOL ?` |  |  | \[S23 7/15\] |
+| LFC | `PSLFC ON\|OFF` | `PSLFC ?` |  |  | \[S23 7/15\] |
+| Containment amount | `PSCNTAMT UP\|DOWN\|nn` | `PSCNTAMT ?` |  | 01–07 | \[S23 7/15\]; live 4 \[LIVE-D\] |
+| Graphic EQ enable | `PSGEQ ON\|OFF` | `PSGEQ ?` |  |  | Bands only via 10443 `/ajax/audio … type=10` (9 bands 63 Hz–16 kHz, −20..+6 dB, 0.5 step, whole AdjustEQ block per write; editing needs MultEQ off and GEQ on) \[CUS doc §17\] |
+| Headphone EQ | `PSHEQ ON\|OFF` | `PSHEQ ?` |  |  | \[S23 7/15\] |
+| Dirac Live filter | `PSDIRAC 1\|2\|3\|OFF` | `PSDIRAC ?` |  |  | \[LIB const.py\] only; not in S23/S17; X3700H advertises no Dirac FuncName \[LIVE-D\] |
+| Bass sync | `PSBSC UP\|DOWN\|nn` | `PSBSC ?` |  | 0–16 | A1H/X4800H/X3800H \[S23 6/15\] |
+
+### 3.7 Tone & loudness
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Tone control | `PSTONE CTRL ON\|OFF` | `PSTONE CTRL ?` |  |  | \[S23 6/15\] |
+| Bass / treble | `PSBAS UP\|DOWN\|nn`, `PSTRE …` | `PSBAS ?`, `PSTRE ?` | `PSBAS 50` | 44–56 (−6..+6 dB) | \[S23 6/15\]; X3700H Deviceinfo range ±6 step 1 \[LIVE-D\] |
+| Loudness management | `PSLOM ON\|OFF` | `PSLOM ?` |  |  | \[S23 6/15\] |
+
+### 3.8 Channel levels (CV) and subwoofer
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Channel volume trim | `CV<ch> UP\|DOWN\|nn[5]` | `CV?` | `CV<ch> nn` per **configured** channel, then `CVEND` | 38–62 | \[S23 5/15\]. Channel codes: FL FR C SW SW2 SW3 SW4 SL SR SBL SBR SB FHL FHR FWL FWR TFL TFR TML TMR TRL TRR RHL RHR FDL FDR SDL SDR BDL BDR SHL SHR TS CH. Live trims are reported only for configured channels, including SW2 when two subwoofers are configured \[LIVE-A\] \[LIVE-D\]. Trims are a different setting from PSCLV/PSSWL \[LIVE-A\] |
+| Reset trims | `CVZRL` |  | all `CV…` + `CVEND` |  | \[S23 5/15\] |
+| Subwoofer on/off (stereo receivers) | `CVSW ON\|OFF` |  |  |  | `---` on listed AVRs \[S23 5/15\] |
+| Tactile transducer | `CVTTR ON\|OFF\|UP\|DOWN\|nn` | `CVTTR ?` |  |  | \[S23 5/15\]. Lib uses `SSTTR …` instead \[LIB const.py\] — discrepancy |
+| Subwoofer level adjust enable | `PSSWR ON\|OFF` | `PSSWR ?` |  |  | Spec note: DIRECT/STEREO 2-ch mode \[S23 6/15\] |
+| Subwoofer 1–4 level | `PSSWL UP\|DOWN\|nn`, `PSSWL2 …`, `PSSWL3/4 …` | `PSSWL ?` | `PSSWL ON`, `PSSWL 50`, `PSSWL2 50` … (`PSSWL2..4` only if set) | 00, 38–62 | \[S23 7/15\]; PSSWL and PSSWL2 \[LIVE-A\]; live sub 1 and sub 2 values read from SSLEV SW/SW2 \[LIVE-D\] |
+| LFE level | `PSLFE UP\|DOWN\|nn` | `PSLFE ?` | `PSLFE 10` | 00 = 0, 10 = −10 dB | \[S23 7/15\] |
+| LFE level (7.1 in) | `PSLFL 00\|05\|10\|15` | `PSLFL ?` |  |  | A1H only \[S23 7/15\] |
+
+### 3.9 SS\* setup / info (all \[UNDOC\]; from \[CUS profile\] unless stated)
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Input signal type | — | `SSINFAISSIG ?` | `SSINFAISSIG nn` | numeric code | Live `13` on 2-ch PCM \[LIVE-D\]; code table unknown |
+| Sample rate | — | `SSINFAISFSV ?` | `SSINFAISFSV 48K` | `NON` = no signal | Live `48K` \[LIVE-D\] |
+| Channel format | — | `SSINFAISFOR ?` | `SSINFAISFOR 2/0/.0` | front/surround/.LFE | Live `2/0/.0` \[LIVE-D\] |
+| Decoder | — | `SYSDA ?` | `SYSDA PCM ZERO` (space padded) |  | Live `PCM ZERO` \[LIVE-D\] |
+| Mode info | — | `SYSMI ?` | `SYSMI DTS Neural:X` |  | Live `DTS Neural:X` \[LIVE-D\] |
+| Speaker levels (setup) | — (set via PSCLV/PSSWL/PSSWL2 for C/SW/SW2) | `SSLEV ?` | `SSLEV<ch> nn[5]` … `SSLEV END` | 38–62 | Includes PSCLV (C), PSSWL (SW), PSSWL2 (SW2) values \[LIVE-A\]. Lists FWL/FWR and SW2 that Deviceinfo `Ch` omits \[LIVE-D\] |
+| Speaker config | `SSSPC<GRP> LAR\|SMA\|NON\|1SP\|2SP` | `SSSPC ?` | `SSSPC<GRP> <tok>` | groups FRO CEN SUA SUD FRH FRD TFR TPM TPR RHE BKD (size) and SWF SBK (count) | Author-verified set \[CUS profile\] |
+| Distances | `SSSDE<ch> nnnn` | `SSSDE ?` | `SSSDE<ch> nnnn`, `SSSDESTP <unit>`, `SSSDE END` | m×100 |  |
+| Crossover | `SSCFR<GRP> nnn`, `SSCFR IDV\|ALL`, `SSCFRALL nnn` | `SSCFR ?` | per group + mode + `END` | grid §2 | Live mode ALL, 100 Hz \[LIVE-D\] |
+| Subwoofer mode | `SSSWM LFE\|L+M` | `SSSWM ?` |  |  |  |
+| LPF for LFE | `SSLFL nnn` | `SSLFL ?` |  | 080–250 | Live 150 \[LIVE-D\] |
+| Quick select names | — | `SSQSNZMA ?` | §3.4 |  |  |
+| Sound mode genre | — | `SSSMG ?` | §3.4 |  |  |
+| Source names / use | — | `SSFUN ?`, `SSSOD ?` | §3.3 |  |  |
+| Volume settings | `SSVCTZMA…` | `SSVCTZMA ?` | §3.2 |  |  |
+| Tactile transducer | `SSTTR`, `SSTTRLEV`, `SSTTRLPF` | `SSTTR ?` |  |  | \[LIB const.py\] |
+
+### 3.10 Speaker presets
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Speaker preset | `SPPR 1`, `SPPR 2` | `SPPR ?` | `SPPR 1` | 1/2 | \[S23 7/15\]; X3700H has two \[LIVE-A\]. After a switch, levels/distances/crossovers/Audyssey state change without per-item events reaching the integrations: do a **full re-query** \[LIVE-A\] |
+
+### 3.11 Video / HDMI
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| HDMI monitor out | `VSMONIAUTO\|1\|2` | `VSMONI ?` | `VSMONIAUTO` |  | \[S23 6/15\] |
+| Aspect | `VSASPNRM\|FUL` | `VSASP ?` |  |  | `---` on FY23 list; X3700H answers (`FUL`) \[LIVE-D\] |
+| Resolution (HDMI) | `VSSCH48P\|10I\|72P\|10P\|10P24\|4K\|4KF\|8K\|AUTO\|OFF` | `VSSCH ?` |  |  | \[S23 6/15\]; settable only with video conversion on \[CUS profile\] |
+| Resolution (legacy) | `VSSC…` | `VSSC ?` |  |  | `---` on FY23 |
+| Video processing | `VSVPMAUTO\|GAME\|MOVI\|BYP` | `VSVPM ?` |  |  | \[S23 6/15\] |
+| HDMI audio out | `VSAUDIO AMP\|TV` | `VSAUDIO ?` |  |  | \[S23 6/15\] |
+| Vertical stretch | `VSVST ON\|OFF` | `VSVST ?` |  |  | `---` |
+| Picture mode | `PVOFF\|STD\|MOV\|VVD\|STM\|CTM\|DAY\|NGT` | `PV?` |  |  | `---` on FY23 list; X3700H answers (`PVOFF`) \[LIVE-D\]. Deviceinfo label order differs from wire order (Standard, Movie, Vivid, Streaming, ISF Day, ISF Night, Custom, Off) \[LIVE-D\] |
+| Contrast / brightness / saturation | `PVCN\|PVBR\|PVST UP\|DOWN\|nnn` | `PVCN ?` … |  | 000–100 |  |
+| Noise reduction | `PVDNR OFF\|LOW\|MID\|HI` | `PVDNR ?` |  |  |  |
+| Enhancer | `PVENH nn` | `PVENH ?` |  | 00–12 |  |
+| HDMI-CEC, ARC, TV audio switching, power-off control, power saving, smart menu, pass-through (+source), RC select, OSD volume/info, now-playing display, 4K signal format, TV format | — | — | — |  | No telnet token; 10443 `/ajax/video` only \[CUS profile `video_web`\]. Lib toggles CEC with IR codes `RCKSK0410826/827` \[LIB const.py\] |
+
+### 3.12 System
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Dimmer | `DIM BRI\|DIM\|DAR\|OFF\|SEL` | `DIM ?` | `DIM BRI` | `DRK` rejected | \[S23 8/15\] |
+| Sleep | `SLPOFF`, `SLPnnn` | `SLP?` |  | 001–120 | \[S23 6/15\] |
+| Auto standby (main) | `STBY15M\|30M\|60M\|OFF` | `STBY?` |  |  | \[S23 6/15\] (lib also maps 2H/4H/8H) |
+| Auto standby (Z2/Z3) | `Z2STBY2H\|4H\|8H\|OFF` | `Z2STBY?` |  |  | \[S23 9/15\] |
+| ECO | `ECOON\|AUTO\|OFF` | `ECO?` |  |  | \[S23 6/15\] |
+| Triggers | `TR1 ON\|OFF`, `TR2 …` | `TR?` | `TR1 ON` … |  | X3800H: TR1 only; X4800H: 1–3 \[S23 7–8/15\] |
+| Bluetooth transmitter | `BTTX ON\|OFF\|SP\|BT` | `BTTX ?` | `BTTX ON` + `BTTX SP` |  | \[S23 7/15\]; X3700H advertises `BTTX`/`Transmitter` \[LIVE-D\] |
+| Remote / panel lock | `SYREMOTE LOCK ON\|OFF`, `SYPANEL LOCK ON\|OFF`, `SYPANEL+V LOCK ON` | — |  |  | \[S23 7/15\] |
+| System reset | `SYRST` | — |  |  | Destructive \[S23 7/15\] |
+| Network restart | `NSRBT` | — |  |  | \[S23 7/15\] |
+| Setup menu / cursor | `MNMEN ON\|OFF`, `MNCUP\|CDN\|CLT\|CRT\|ENT\|RTN\|OPT\|INF\|CHL` | `MNMEN?` |  |  | \[S23 7/15\] |
+| IR passthrough | `RC<fmt 3><data 7>` e.g. `RCKSK0410002` | — |  | KSK/SHP formats | \[S23 10/15\] |
+
+### 3.13 Zones 2/3 (all need Amp Assign = Zone2 where noted \[S23 9/15\])
+
+| Function | Set | Query | Event/response | Values | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Source | `Z2<src>`, `Z2SOURCE` (follow main) | `Z2?` | `Z2<src>` | same as SI |  |
+| Quick select | `Z2QUICKn[ MEMORY]` | `Z2QUICK ?` |  |  |  |
+| Channel setting | `Z2CSST\|MONO` | `Z2CS?` |  |  | X3800H+ |
+| Channel level | `Z2CVFL\|FR nn` | `Z2CV?` |  | 38–62 |  |
+| HPF | `Z2HPFON\|OFF` | `Z2HPF?` |  |  |  |
+| Tone | `Z2PSBAS nn`, `Z2PSTRE nn` | `Z2PSBAS ?` |  | 40–60 |  |
+| Sleep | `Z2SLPOFF\|nnn` | `Z2SLP?` | `Z2SLPOFF` |  | A naive `Z2<rest>` = source parser misreads this (custom shows Zone 2 source `SLPOFF` \[LIVE-D\]) |
+| HDMI audio | `Z2HDA THR\|PCM` | `Z2HDA?` |  |  |  |
+
+### 3.14 Tuner
+
+`TFANUP/DOWN`, `TFAN<6 digits>`, `TFAN?`; RDS name `TFANNAME?` → `TFANNAME<8 chars>` (EU/AU); presets `TPANUP/DOWN`, `TPANnn` (01–56), `TPAN?`, `TPANMEM[nn]`; band/mode `TMANAM|FM|DAB|AUTO|MANUAL`, `TMAN?`; DAB `DADRC`, `DAODR`, `DA ?`. HD Radio (NA, S17): `TFHD…`, `TMHD…`, `TPHD…`, `HD?` → `HDARTIST…`, `HDTITLE…`, `HDALBUM…`, `HDST NAME…`. Region-gated \[S23 8/15\]. X3700H source TUNER is set to DEL \[LIVE-D\].
+
+### 3.15 Now playing / net audio
+
+| Path | Commands | Notes |
+| --- | --- | --- |
+| Telnet NSE (legacy) | `NSE` → `NSE0..NSE8` UTF-8 lines (`NSE0Now Playing …`, `NSE1<flag>Title`, `NSE2<flag>Artist`, `NSE4<flag>Album`, `NSE5 00:11 100%`); `NSA` ASCII variant; transport `NS9A` play/pause, `NS9B` pause, `NS9C` stop, `NS9D/9E` skip, `NS9H/9I/9J` repeat, `NS9K/9M` random, `NSB nn` preset call | \[S17\]; marked `---` for all FY17 AVRs and replaced by HEOS CLI on HEOS models \[S23 1/15\]. Lib polls `NSE` every 5 s while a net source is selected \[LIB input.py\]. Whether the X3700H still answers NSE is **unverified** |
+| HEOS CLI (port 1255) | see §1.3 | Gives title/artist/album/station, play state and a real `image_url` \[CUS heos.py\] |
+
+### 3.16 Not on X3700H / not specced
+
+`BL` balance, `PSPAN`, `PSDIM` (dimension), `PSCEN`, `PSCEI`, `VSVST`, `UGIDN`, Auro-3D (no FuncName), Dirac (no FuncName), Front Wide channels (A1H only) \[S23; LIVE-D FuncName list\].
+
+---
+
+## 4. Full state sync on connect
+
+Recommended order (fast core state first, introspection next, then the long tail). Send each line with ≥ 50 ms spacing \[S23 3/15\] (the custom integration uses 100 ms); optionally wait for the matching reply with a short (\~200–300 ms) timeout before sending the next \[S23 3/15 RESPONSE ≤ 200 ms; LIB api.py uses 0.2 s during resync\]. Responses can interleave with unsolicited events: parse every line, never match only the next line.
+
+1. **Core:** `PW?`, `ZM?`, `MV?` (also yields `MVMAX`), `MU?`, `SI?`, `SV?`, `SD?`, `MS?`, `SSSMG ?`, `MSQUICK ?`, `SPPR ?`
+2. **Zones:** `Z2?`, `Z2MU?`, `Z2CS?`, `Z2CV?`, `Z2PSBAS ?`, `Z2PSTRE ?`, `Z2HPF?`, `Z2SLP?`, `Z2STBY?`, `Z2QUICK ?` (repeat for Z3 when DeviceZones = 3). Note: custom only sends `Z2?`; lib sends `Z2?`, `Z2MU?`, `Z3?`, `Z3MU?`, `Z2STBY?`, `Z3STBY?` \[CUS device.py; LIB api.py\]
+3. **Introspection:** `SSFUN ?`, `SSSOD ?`, `SSQSNZMA ?`, `OPSMLALL ?`, `OPSML ?`
+4. **Signal info:** `SSINFAISSIG ?`, `SSINFAISFSV ?`, `SSINFAISFOR ?`, `SYSDA ?`, `SYSMI ?`
+5. **Speakers:** `SSSPC ?`, `SSLEV ?`, `CV?`, `SSSDE ?`, `SSCFR ?`, `SSSWM ?`, `SSLFL ?`, `PSSWR ?`, `PSSWL ?` (returns SWL2..4 too), `PSCLV ?`, `PSLFE ?`, `PSFRONT?`
+6. **Audyssey/EQ:** `PSMULTEQ: ?`, `PSDYNEQ ?`, `PSREFLEV ?`, `PSDYNVOL ?`, `PSLFC ?`, `PSCNTAMT ?`, `PSGEQ ?`, `PSHEQ ?`
+7. **Tone/surround:** `PSTONE CTRL ?`, `PSBAS ?`, `PSTRE ?`, `PSLOM ?`, `PSCINEMA EQ. ?`, `PSCES ?`, `PSNEURAL ?`, `PSSPV ?`, `PSSP: ?`, `PSEFF ?`, `PSDIC ?`, `PSDEH ?`, `PSDRC ?`, `PSRSTR ?`, `PSRSZ ?`, `PSDEL ?`, `PSDELAY ?`, `SSHOSALS ?`, `PSBSC ?`, `PSIMAX ?`, `PSIMAXAUD ?`, `PSIMAXHPF ?`, `PSIMAXLPF ?`, `PSIMAXSWO ?`
+8. **Video:** `VSMONI ?`, `VSASP ?`, `VSSCH ?`, `VSVPM ?`, `VSAUDIO ?`, `PV?`, `PVCN ?`, `PVBR ?`, `PVST ?`, `PVDNR ?`, `PVENH ?`
+9. **System:** `DIM ?`, `ECO?`, `SLP?`, `STBY?`, `TR?`, `BTTX ?`, `SSVCTZMA ?`, `MNZST?`, `MNMEN?`
+
+Re-run the dependent subsets on these triggers: `SPPR` change → full sync (steps 5–7) \[LIVE-A\]; `MS`/`SI` change → steps 4–5 and `OPSML ?` \[CUS profile refresh\]; `OPSMLALL … END` push → `OPSML ?` \[LIVE-A; CUS device.py\]; `SSINFAI*` change → `OPSMLALL ?`, `OPSML ?`. Expect silence for queries not applicable in the current state (e.g. `PSDIL ?`, `MNZST ?` with space, `PSFRONT?` without Front B, `SSHOSALS ?` without video) \[LIVE-A, CUS profile docs\].
+
+---
+
+## 5. Event parsing notes
+
+- Dispatch by **longest matching prefix** over a known token table; many prefixes overlap (`MV`/`MVMAX`, `MS`/`MSQUICK`/`MSSMART`, `PV`/`PVCN`/`PVST`/`PVSTD`, `PSSWL`/`PSSWL2`/`PSSWR`, `SS…`, `OPSML`/`OPSMLALL`, `Z2`/`Z2MU`/`Z2SLP`/`Z2CV…`) \[CUS parser.py, LIB api.py `_get_event`\].
+- `Z2`/`Z3` payload is overloaded: `ON|OFF` = power, digits = volume, `MU…` = mute, a known source code = source, other subcommands (`SLP`, `STBY`, `CS`, `CV`, `HPF`, `PS`, `QUICK`, `HDA`) must be matched explicitly. Custom treats anything else as source (bug, \[LIVE-D\] `SLPOFF`); lib tests `TELNET_SOURCES` membership first \[LIB api.py\].
+- `MV` lines whose parameter begins `MAX` are the ceiling, not the volume \[LIB api.py\].
+- `MS` lines `QUICK…`/`SMART…` are not sound modes \[LIB soundmode.py, CUS parser.py\].
+- Lists (`CV`, `SSLEV`, `SSSDE`, `SSCFR`, `SSFUN`, `SSSOD`, `SSQSNZMA`, `OPSML`, `OPSMLALL`) end with an `END` token; accumulate and swap atomically on END \[CUS parser.py\].
+- `SYSDA`/`SYSMI` values are space padded; trim \[CUS profile\].
+- Some query forms need a space before `?` (`PSxxx ?`, `VSxxx ?`, `DIM ?`, `MSQUICK ?`, `SSxxx ?`, `PSMULTEQ: ?`, `PSCINEMA EQ. ?`) and some must not have one (`PW?`, `ZM?`, `MV?`, `MU?`, `SI?`, `SV?`, `SD?`, `MS?`, `ECO?`, `SLP?`, `STBY?`, `TR?`, `PV?`, `CV?`, `Z2?`, `Z2MU?`, `MNMEN?`, `MNZST?`, `PSFRONT?`) \[S23 tables\].
+- Events for other zones arrive on the same socket; the lib tags DIM, HD, NS\*, MN, PW, RM, SY, TF, TM, TP, TR, UG as all-zone \[LIB const.py `ALL_ZONE_TELNET_EVENTS`\].
+- Lines < 3 chars are ignored by the lib \[LIB api.py\].
