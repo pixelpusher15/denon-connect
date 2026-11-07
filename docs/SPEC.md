@@ -197,13 +197,13 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 **Open questions** (answer before or during milestone 1)
 
 - [x] Final names: Denon Connect (repo `denon-connect`, library `pydenonconnect`, domain `denon_connect`), owned by the `pixelpusher15` GitHub account.
-- [ ] Now-playing for network sources: the FY23 spec says HEOS-era receivers handle network control through the HEOS CLI (port 1255), not telnet. Check whether `NSE` lines arrive on the X3700H. If not, either add a small HEOS CLI client or leave now-playing to Music Assistant and the HEOS integration.
+- [ ] Now-playing for network sources: the FY23 spec says HEOS-era receivers handle network control through the HEOS CLI (port 1255), not telnet. Check whether `NSE` lines arrive on the X3700H. If not, either add a small HEOS CLI client or leave now-playing to Music Assistant and the HEOS integration. `docs/protocol/HEOS.md` summarizes the HEOS CLI v1.17 and what a minimal client would need.
 - [ ] Which command selects each upmixer when the input is Dolby or DTS rather than PCM (capture live).
 - [ ] `OPINF` and other undocumented queries: probe on the X3700H before relying on them.
 - [ ] Graphic EQ and video setup values that only exist on the receiver's HTTPS web config (port 10443): in scope for 1.0, or later?
 - [x] Zones are child devices (`docs/ENTITIES.md`).
 - [ ] Marantz support: claim it in the README only after someone tests a Marantz unit.
-- [ ] Source documents for the missing model years (see `docs/protocol/README.md`). Marantz support depends on these.
+- [ ] Source documents for the remaining model years (see `docs/protocol/README.md`). The catalog now covers Marantz FY16 to FY21, so Marantz support needs testing on a unit rather than more documents.
 
 **Handoff notes for Claude Code**
 

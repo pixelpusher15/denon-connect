@@ -1,119 +1,130 @@
 family,feature,platform,tier,commands,on_x3700h,sources,note
-BL,Balance,number,T3,4,0,FY21 FY23,Not on the X3700H per FY21
-BT,Bluetooth transmitter,select,T3,5,5,FY21 FY23,
-CV,Channel levels,number,T3,112,80,FY17 FY21 FY23,One per reported channel; CVZRL reset is a T3 button
-DA,DAB tuner,sensor,T3,8,0,FY21 FY23,Status and selection on DAB models
-DIM,Display dimmer,select,T1,6,6,FY17 FY21 FY23,
-ECO,ECO mode,select,T3,4,4,FY17 FY21 FY23,
-HD,HD Radio tuner,sensor,T3,18,0,FY17,Legacy; dropped after FY17
-MN,Menu and cursor keys,remote,T4,12,12,FY17 FY21 FY23,remote entity
-MNZST,All Zone Stereo,switch,T3,3,3,FY17 FY21 FY23,
-MS,Sound mode,media_player,T0,167,64,FY17 FY21 FY23,Sendable modes and reported status are separate lists (see catalog kind)
-MSQUICK,Quick select,select,T1,12,12,FY17 FY21 FY23,Store action is a T3 button
-MU,Mute,media_player,T0,3,3,FY17 FY21 FY23,
-MV,Master volume,media_player,T0,4,4,FY17 FY21 FY23,Half steps keep the trailing 5
-NS,Network transport and now playing,media_player,T0,28,1,FY17 FY21 FY23,Legacy models only; FY21 and later use the HEOS CLI
-NSA,On-screen display text (ASCII),none,T4,3,0,FY17,Legacy; raw action only
-NSE,On-screen display text (UTF-8),none,T4,3,0,FY17,Legacy; raw action only
-PSAUROMODE,Auro-3D mode,select,T3,3,0,FY21 FY23,
-PSAUROPR,Auro-Matic 3D preset,select,T3,6,0,FY17 FY21 FY23,
-PSAUROST,Auro-Matic 3D strength,number,T3,4,0,FY17 FY21 FY23,
-PSBAS,Bass,number,T1,4,4,FY17 FY21 FY23,State gated on tone control
-PSBSC,Bass Sync,number,T3,4,0,FY17 FY21 FY23,
-PSCEI,Center Image,number,T3,4,0,FY21 FY23,
-PSCEN,Center Width,number,T3,4,0,FY21 FY23,
-PSCES,Center Spread,switch,T1,3,0,FY17 FY21 FY23,State gated on Dolby Surround
-PSCINEMA,Cinema EQ,switch,T1,3,3,FY17 FY21 FY23,
-PSCLV,Center level adjust,number,T1,4,4,FY21 FY23,
-PSCNTAMT,Containment amount,number,T1,4,4,FY17 FY21 FY23,
-PSDEH,Dialog Enhancer,select,T3,5,0,FY17 FY21 FY23,
-PSDEL,Delay time,number,T3,4,4,FY17 FY21 FY23,DSP mode effect delay
-PSDELAY,Audio delay,number,T1,4,4,FY17 FY21 FY23,
-PSDIC,Dialog control,number,T1,4,4,FY17 FY21 FY23,
-PSDIL,Dialog level,number,T3,6,0,FY17,Legacy; never answered on the X3700H so PSCLV replaces it there
-PSDIM,Dimension,number,T3,4,0,FY21 FY23,
-PSDRC,Dynamic compression,select,T1,6,6,FY17 FY21 FY23,
-PSDSX,Audyssey DSX,select,T3,5,0,FY17,Legacy; dropped after FY17
-PSDYNEQ,Dynamic EQ,switch,T1,3,3,FY17 FY21 FY23,State gated on calibration
-PSDYNVOL,Dynamic Volume,select,T1,5,5,FY17 FY21 FY23,State gated on calibration
-PSEFF,Effect level,number,T3,6,4,FY17 FY21 FY23,
-PSFRONT,Front speaker A/B,select,T3,4,4,FY17 FY21 FY23,
-PSGEQ,Graphic EQ,switch,T3,3,3,FY17 FY21 FY23,
-PSHEQ,Headphone EQ,switch,T3,3,3,FY17 FY21 FY23,
-PSIMAX,IMAX mode,select,T3,4,4,FY21 FY23,
-PSIMAXAUD,IMAX audio settings,select,T3,3,3,FY21 FY23,
-PSIMAXHPF,IMAX high pass,select,T3,2,2,FY21 FY23,
-PSIMAXLPF,IMAX low pass,select,T3,2,2,FY21 FY23,
-PSIMAXSWM,IMAX subwoofer mode,select,T3,3,3,FY21 FY23,
+BL,Balance,number,T3,4,0,FY20 FY21 FY23 MZ20 MZ21,Not on the X3700H per FY21
+BT,Bluetooth transmitter,select,T3,5,5,FY21 FY23 MZ21,
+CV,Channel levels,number,T3,115,80,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,One per reported channel; CVZRL reset is a T3 button
+DA,DAB tuner,sensor,T3,8,0,FY20 FY21 FY23 MZ20 MZ21,Status and selection on DAB models
+DC,Digital input decode mode,select,T3,4,0,MZ16,Older Marantz only
+DIM,Display dimmer,select,T1,6,6,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+ECO,ECO mode,select,T3,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+HD,HD Radio tuner,sensor,T3,19,0,FY17 MZ16 MZ17,Legacy; dropped after FY17
+MN,Menu and cursor keys,remote,T4,12,12,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,remote entity
+MNZST,All Zone Stereo,switch,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+MS,Sound mode,media_player,T0,169,64,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Sendable modes and reported status are separate lists (see catalog kind)
+MSQUICK,Quick select,select,T1,12,12,FY17 FY18 FY20 FY21 FY23,Store action is a T3 button
+MSSMART,Smart Select,select,T1,12,0,MZ16 MZ17 MZ18 MZ20 MZ21,Marantz's name for quick select; store action is a T3 button
+MU,Mute,media_player,T0,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+MV,Master volume,media_player,T0,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Half steps keep the trailing 5
+NS,Network transport and now playing,media_player,T0,33,1,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Legacy models only; FY21 and later use the HEOS CLI
+NSA,On-screen display text (ASCII),none,T4,5,0,FY17 MZ16 MZ17,Legacy; raw action only
+NSE,On-screen display text (UTF-8),none,T4,5,0,FY17 MZ16 MZ17,Legacy; raw action only
+PSAUROMODE,Auro-3D mode,select,T3,3,0,FY20 FY21 FY23 MZ20 MZ21,
+PSAUROPR,Auro-Matic 3D preset,select,T3,6,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSAUROST,Auro-Matic 3D strength,number,T3,5,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSBAS,Bass,number,T1,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on tone control
+PSBSC,Bass Sync,number,T3,5,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSCEG,Center Gain,number,T3,4,0,MZ16 MZ17 MZ18 MZ20 MZ21,
+PSCEI,Center Image,number,T3,4,0,FY18 FY20 FY21 FY23 MZ17 MZ18 MZ20 MZ21,
+PSCEN,Center Width,number,T3,4,0,FY18 FY20 FY21 FY23 MZ17 MZ18 MZ20 MZ21,
+PSCES,Center Spread,switch,T1,3,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on Dolby Surround
+PSCINEMA,Cinema EQ,switch,T1,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSCLV,Center level adjust,number,T1,4,4,FY18 FY20 FY21 FY23 MZ18 MZ20 MZ21,
+PSCNTAMT,Containment amount,number,T1,5,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSDEH,Dialog Enhancer,select,T3,5,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSDEL,Delay time,number,T3,4,4,FY17 FY18 FY20 FY21 FY23,DSP mode effect delay
+PSDELAY,Audio delay,number,T1,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSDIC,Dialog control,number,T1,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSDIL,Dialog level,number,T3,6,0,FY17 FY18 FY20 MZ16 MZ17 MZ18 MZ20,Legacy; never answered on the X3700H so PSCLV replaces it there
+PSDIM,Dimension,number,T3,4,0,FY18 FY20 FY21 FY23 MZ17 MZ18 MZ20 MZ21,
+PSDRC,Dynamic compression,select,T1,6,6,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSDSX,Audyssey DSX,select,T3,5,0,FY17 FY18 MZ16 MZ17 MZ18,Legacy; dropped after FY17
+PSDYNEQ,Dynamic EQ,switch,T1,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on calibration
+PSDYNVOL,Dynamic Volume,select,T1,5,5,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on calibration
+PSEFF,Effect level,number,T3,6,4,FY17 FY18 FY20 FY21 FY23,
+PSFH,Front height output,select,T3,3,0,MZ16 MZ17 MZ18 MZ20 MZ21,
+PSFRONT,Front speaker A/B,select,T3,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSGEQ,Graphic EQ,switch,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSHEQ,Headphone EQ,switch,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSIMAX,IMAX mode,select,T3,4,4,FY20 FY21 FY23 MZ20 MZ21,
+PSIMAXAUD,IMAX audio settings,select,T3,3,3,FY20 FY21 FY23 MZ20 MZ21,
+PSIMAXHPF,IMAX high pass,select,T3,3,2,FY20 FY21 FY23 MZ20 MZ21,
+PSIMAXLPF,IMAX low pass,select,T3,4,2,FY20 FY21 FY23 MZ20 MZ21,
+PSIMAXSWM,IMAX subwoofer mode,select,T3,3,3,FY20 FY21 FY23 MZ20 MZ21,
 PSIMAXSWO,IMAX subwoofer output,select,T3,3,0,FY23,
-PSLFC,Low Frequency Containment,switch,T1,3,3,FY17 FY21 FY23,State gated on calibration
-PSLFE,LFE level,number,T1,5,4,FY17 FY21 FY23,Digits are attenuation
-PSLFL,LFE in 7.1 mode,number,T3,5,0,FY17 FY21 FY23,
-PSLOM,Loudness management,switch,T1,3,3,FY17 FY21 FY23,
-PSMULTEQ,MultEQ mode,select,T1,5,5,FY17 FY21 FY23,
-PSNEURAL,Neural:X on DTS:X,switch,T1,3,3,FY17 FY21 FY23,State gated on DTS:X
-PSPAN,Panorama,switch,T3,3,0,FY21 FY23,
-PSREFLEV,Reference level offset,select,T1,5,5,FY17 FY21 FY23,State gated on calibration
-PSRSTR,Audio Restorer,select,T3,5,5,FY17 FY21 FY23,
-PSRSZ,Room size,select,T3,6,6,FY17 FY21 FY23,
-PSSP,Effect speaker selection,select,T3,3,3,FY17 FY21 FY23,
-PSSPV,Speaker virtualizer,switch,T1,3,3,FY21 FY23,
-PSSTH,Stage height,number,T3,4,0,FY17,Legacy; dropped after FY17
-PSSTW,Stage width,number,T3,4,0,FY17,Legacy; dropped after FY17
-PSSWL,Subwoofer 1 level,number,T1,6,4,FY17 FY21 FY23,
-PSSWL2,Subwoofer 2 level,number,T1,3,3,FY17 FY21 FY23,Created when the receiver reports the channel
+PSLFC,Low Frequency Containment,switch,T1,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on calibration
+PSLFE,LFE level,number,T1,5,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Digits are attenuation
+PSLFL,LFE in 7.1 mode,number,T3,5,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSLOM,Loudness management,switch,T1,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSMDAX,M-DAX,select,T3,5,0,MZ16 MZ17 MZ18 MZ20 MZ21,Marantz only
+PSMULTEQ,MultEQ mode,select,T1,5,5,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSNEURAL,Neural:X on DTS:X,switch,T1,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on DTS:X
+PSPAN,Panorama,switch,T3,3,0,FY18 FY20 FY21 FY23 MZ17 MZ18 MZ20 MZ21,
+PSREFLEV,Reference level offset,select,T1,5,5,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on calibration
+PSRSTR,Audio Restorer,select,T3,5,5,FY17 FY18 FY20 FY21 FY23,
+PSRSZ,Room size,select,T3,6,6,FY17 FY18 FY20 FY21 FY23,
+PSSP,Effect speaker selection,select,T3,4,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSSPV,Speaker virtualizer,switch,T1,3,3,FY20 FY21 FY23 MZ20 MZ21,
+PSSTH,Stage height,number,T3,4,0,FY17 FY18 MZ16 MZ17 MZ18,Legacy; dropped after FY17
+PSSTW,Stage width,number,T3,4,0,FY17 FY18 MZ16 MZ17 MZ18,Legacy; dropped after FY17
+PSSWL,Subwoofer 1 level,number,T1,8,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSSWL2,Subwoofer 2 level,number,T1,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Created when the receiver reports the channel
 PSSWL3,Subwoofer 3 level,number,T1,3,0,FY23,Created when the receiver reports the channel
 PSSWL4,Subwoofer 4 level,number,T1,3,0,FY23,Created when the receiver reports the channel
-PSSWR,Subwoofer on/off,switch,T3,3,3,FY17 FY21 FY23,
-PSTONE,Tone control,switch,T1,3,3,FY17 FY21 FY23,State gated on Dynamic EQ off
-PSTRE,Treble,number,T1,4,4,FY17 FY21 FY23,State gated on tone control
-PV,Picture mode,select,T3,9,9,FY17 FY21 FY23,Needs active HDMI video
-PVBR,Brightness,number,T3,4,4,FY17 FY21 FY23,Needs active HDMI video
-PVCN,Contrast,number,T3,4,4,FY17 FY21 FY23,Needs active HDMI video
-PVDNR,Noise reduction,select,T3,5,5,FY17 FY21 FY23,Needs active HDMI video
-PVENH,Enhancer,number,T3,4,4,FY17 FY21 FY23,Needs active HDMI video
-PVST,Saturation,number,T3,4,4,FY17 FY21 FY23,Needs active HDMI video
-PW,System power,media_player,T0,3,3,FY17 FY21 FY23,Power on and off on the main player
-SD,Audio input mode,select,T3,9,7,FY17 FY21 FY23,Some values are event only
-SI,Source,media_player,T0,33,14,FY17 FY21 FY23,Source list built from what the receiver reports
-SLP,Sleep timer,number,T1,3,3,FY17 FY21 FY23,
-SP,Speaker preset,select,T1,3,3,FY21 FY23,Full resync after a change
-STBY,Auto standby,select,T3,5,5,FY17 FY21 FY23,
-SV,Video select,select,T3,20,12,FY17 FY21 FY23,
-SYPANEL,Front panel lock,select,T3,3,3,FY17 FY21 FY23,Can lock people out of the panel
-SYREMOTE,Remote lock,switch,T3,2,2,FY17 FY21 FY23,Can lock people out of the remote
-SYRST,Factory reset,none,T4,1,1,FY17 FY21 FY23,Never an entity; destructive
-TF,Tuner frequency,number,T3,12,4,FY17 FY21 FY23,
-TM,Tuner mode,select,T3,14,4,FY17 FY21 FY23,
-TP,Tuner preset,select,T3,15,7,FY17 FY21 FY23,
-TR,12 V triggers,switch,T3,7,3,FY17 FY21 FY23,
-UG,Upgrade ID,none,T4,3,3,FY17 FY21 FY23,Firmware is out of scope
-VSASP,Aspect ratio,select,T3,3,3,FY17 FY21 FY23,
-VSAUDIO,HDMI audio output,select,T3,3,3,FY17 FY21 FY23,
-VSMONI,HDMI monitor output,select,T3,4,4,FY17 FY21 FY23,
-VSSC,Resolution (legacy),select,T3,10,0,FY17 FY21 FY23,
-VSSCH,HDMI output resolution,select,T3,11,8,FY17 FY21 FY23,
-VSVPM,Video processing mode,select,T3,5,5,FY17 FY21 FY23,
-VSVST,Vertical stretch,switch,T3,3,0,FY17 FY21 FY23,
-Z2,Zone 2 power volume source,media_player,T0,40,21,FY17 FY21 FY23,Zone child device; shown once the zone is enabled
-Z2CS,Zone 2 stereo or mono,select,T3,3,3,FY17 FY21 FY23,
-Z2CV,Zone 2 channel levels,number,T3,7,7,FY17 FY21 FY23,
-Z2HDA,Zone 2 HDMI audio,select,T3,3,3,FY17 FY21 FY23,
-Z2HPF,Zone 2 high pass filter,switch,T3,3,3,FY17 FY21 FY23,
-Z2MU,Zone 2 mute,media_player,T0,3,3,FY17 FY21 FY23,
-Z2PSBAS,Zone 2 bass,number,T3,4,4,FY17 FY21 FY23,
-Z2PSTRE,Zone 2 treble,number,T3,4,4,FY17 FY21 FY23,
-Z2QUICK,Zone 2 quick select,select,T3,12,12,FY17 FY21 FY23,
-Z2SLP,Zone 2 sleep timer,number,T3,3,3,FY17 FY21 FY23,
-Z2STBY,Zone 2 auto standby,select,T3,4,4,FY17 FY21 FY23,
-Z3,Zone 3 power volume source,media_player,T0,39,0,FY17 FY21 FY23,Zone child device; shown once the zone is enabled
-Z3CS,Zone 3 stereo or mono,select,T3,3,0,FY17 FY21 FY23,
-Z3CV,Zone 3 channel levels,number,T3,7,0,FY17 FY21 FY23,
-Z3HPF,Zone 3 high pass filter,switch,T3,3,0,FY17 FY21 FY23,
-Z3MU,Zone 3 mute,media_player,T0,3,0,FY17 FY21 FY23,
-Z3PSBAS,Zone 3 bass,number,T3,4,0,FY17 FY21 FY23,
-Z3PSTRE,Zone 3 treble,number,T3,4,0,FY17 FY21 FY23,
-Z3QUICK,Zone 3 quick select,select,T3,12,0,FY17 FY21 FY23,
-Z3SLP,Zone 3 sleep timer,number,T3,3,0,FY17 FY21 FY23,
-Z3STBY,Zone 3 auto standby,select,T3,5,0,FY17 FY21 FY23,
-ZM,Main zone power,media_player,T0,3,3,FY17 FY21 FY23,
+PSSWR,Subwoofer on/off,switch,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+PSTONE,Tone control,switch,T1,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on Dynamic EQ off
+PSTRE,Treble,number,T1,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,State gated on tone control
+PV,Picture mode,select,T3,9,9,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Needs active HDMI video
+PVBR,Brightness,number,T3,5,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Needs active HDMI video
+PVCM,Chroma,number,T3,4,0,MZ16,Needs active HDMI video
+PVCN,Contrast,number,T3,5,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Needs active HDMI video
+PVDNR,Noise reduction,select,T3,5,5,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Needs active HDMI video
+PVENH,Enhancer,number,T3,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Needs active HDMI video
+PVST,Saturation,number,T3,5,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Needs active HDMI video
+PW,System power,media_player,T0,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Power on and off on the main player
+RM,Remote maintenance mode,none,T4,3,0,MZ16,Service mode; never an entity
+SD,Audio input mode,select,T3,9,7,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Some values are event only
+SI,Source,media_player,T0,34,14,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Source list built from what the receiver reports
+SLP,Sleep timer,number,T1,4,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+SP,Speaker preset,select,T1,3,3,FY21 FY23 MZ21,Full resync after a change
+SSBLN,Bilingual audio channel,select,T3,5,0,MZ16 MZ17 MZ18 MZ20 MZ21,
+SSCVO,Component video output,select,T3,3,0,MZ16 MZ17 MZ18 MZ20 MZ21,
+SSHOS,Auto lip sync,switch,T3,3,0,MZ16 MZ17 MZ18 MZ20 MZ21,Marantz documents it; Denon units answer it too
+STBY,Auto standby,select,T3,5,5,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+SV,Video select,select,T3,21,12,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+SYPANEL,Front panel lock,select,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Can lock people out of the panel
+SYREMOTE,Remote lock,switch,T3,2,2,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Can lock people out of the remote
+SYRST,Factory reset,none,T4,1,1,FY17 FY18 FY20 FY21 FY23 MZ17 MZ18 MZ20 MZ21,Never an entity; destructive
+TF,Tuner frequency,number,T3,11,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+TM,Tuner mode,select,T3,14,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+TP,Tuner preset,select,T3,19,7,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+TR,12 V triggers,switch,T3,7,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+UG,Upgrade ID,none,T4,3,3,FY17 FY18 FY20 FY21 FY23,Firmware is out of scope
+VSASP,Aspect ratio,select,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+VSAUDIO,HDMI audio output,select,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+VSMONI,HDMI monitor output,select,T3,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+VSSC,Resolution (legacy),select,T3,10,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+VSSCH,HDMI output resolution,select,T3,11,8,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+VSVPM,Video processing mode,select,T3,5,5,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+VSVST,Vertical stretch,switch,T3,3,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2,Zone 2 power volume source,media_player,T0,68,21,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Zone child device; shown once the zone is enabled
+Z2CS,Zone 2 stereo or mono,select,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2CV,Zone 2 channel levels,number,T3,7,7,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2HDA,Zone 2 HDMI audio,select,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ17 MZ18 MZ20 MZ21,
+Z2HPF,Zone 2 high pass filter,switch,T3,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2MU,Zone 2 mute,media_player,T0,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2PSBAS,Zone 2 bass,number,T3,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2PSTRE,Zone 2 treble,number,T3,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2QUICK,Zone 2 quick select,select,T3,12,12,FY17 FY18 FY20 FY21 FY23,
+Z2SLP,Zone 2 sleep timer,number,T3,4,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z2STBY,Zone 2 auto standby,select,T3,4,4,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3,Zone 3 power volume source,media_player,T0,40,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,Zone child device; shown once the zone is enabled
+Z3CS,Zone 3 stereo or mono,select,T3,3,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3CV,Zone 3 channel levels,number,T3,7,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3HPF,Zone 3 high pass filter,switch,T3,3,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3MU,Zone 3 mute,media_player,T0,3,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3PSBAS,Zone 3 bass,number,T3,4,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3PSTRE,Zone 3 treble,number,T3,4,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3QUICK,Zone 3 quick select,select,T3,12,0,FY17 FY18 FY20 FY21 FY23,
+Z3SLP,Zone 3 sleep timer,number,T3,4,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z3STBY,Zone 3 auto standby,select,T3,5,0,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,
+Z4,Zone 4 power volume source,media_player,T0,9,0,MZ16,Older Marantz only; zone child device
+ZM,Main zone power,media_player,T0,3,3,FY17 FY18 FY20 FY21 FY23 MZ16 MZ17 MZ18 MZ20 MZ21,

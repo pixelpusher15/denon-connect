@@ -24,13 +24,11 @@ EXTRACTED = ROOT / "docs" / "specs" / "extracted"
 OUT = ROOT / "docs" / "protocol" / "catalog.csv"
 FAMILIES_OUT = ROOT / "docs" / "protocol" / "families.csv"
 TIERS = Path(__file__).with_name("tiers.csv")
-SOURCES = ("fy17", "fy21", "fy23")
+SOURCES = ("fy17", "fy18", "fy20", "fy21", "fy23", "mz16", "mz17", "mz18", "mz20", "mz21")
 TARGET_MODEL = "AVR-X3700H"
 
-# Commands whose whole family shares one meaning, so the first word isn't a feature.
-FLAT = {"SI", "SV", "SD", "DC", "NS", "NSA", "NSE", "TF", "TP", "TM", "HD", "DA", "TR", "UG"}
 # Commands where the word after the prefix names the feature.
-WORD = {"PS", "VS", "PV", "SY", "Z2PS", "Z3PS"}
+WORD = {"PS", "VS", "PV", "SY", "SS", "Z2PS", "Z3PS"}
 PICTURE_MODES = {"OFF", "STD", "MOV", "VVD", "STM", "CTM", "DAY", "NGT"}
 
 
@@ -40,6 +38,8 @@ def clean(value: str | None) -> str | None:
         return None
     first = re.split(r" / |\n", value)[0]
     text = first.replace("<CR>", "").replace("CR>", "").strip()
+    if text.startswith(("(", "（", "|")):  # a note or ditto mark in the example column
+        return None
     return re.sub(r"\s+", " ", text) or None
 
 
@@ -80,7 +80,7 @@ def family_of(command: str, key: str) -> str:
             return "PV"
         if family == "PSLEE":  # Denon's typo for PSLFE
             return "PSLFE"
-        for merged in ("VSASP", "VSSCH", "VSSC", "VSVPM"):
+        for merged in ("VSASP", "VSSCH", "VSSC", "VSVPM", "SSHOS"):
             if family.startswith(merged):
                 return merged
         return family

@@ -17,7 +17,7 @@ Home Assistant integration for Denon AV receivers over the IP control protocol. 
 - `docs/PROTOCOL.md`: command tables, encodings, query forms and the full sync order.
 - `docs/PARITY.md`: one row per capability. This is the definition of done.
 - `docs/ENTITIES.md`: which settings are exposed, disabled or categorized, and why.
-- `docs/protocol/`: the merged command catalog from every Denon document we have.
+- `docs/protocol/`: the merged command catalog from every Denon and Marantz document we have, and the HEOS CLI summary. `tools/protocol/` rebuilds it; `parse_sheet.py` needs `openpyxl` and `xlrd`.
 - `docs/specs/`: Denon's source documents. This folder is gitignored and must stay out of git, because some are marked confidential.
 
 ## Hard rules

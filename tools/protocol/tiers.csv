@@ -117,3 +117,14 @@ NSA,On-screen display text (ASCII),none,T4,Legacy; raw action only
 NSE,On-screen display text (UTF-8),none,T4,Legacy; raw action only
 SYRST,Factory reset,none,T4,Never an entity; destructive
 UG,Upgrade ID,none,T4,Firmware is out of scope
+DC,Digital input decode mode,select,T3,Older Marantz only
+MSSMART,Smart Select,select,T1,Marantz's name for quick select; store action is a T3 button
+PSCEG,Center Gain,number,T3,
+PSFH,Front height output,select,T3,
+PSMDAX,M-DAX,select,T3,Marantz only
+PVCM,Chroma,number,T3,Needs active HDMI video
+RM,Remote maintenance mode,none,T4,Service mode; never an entity
+SSBLN,Bilingual audio channel,select,T3,
+SSCVO,Component video output,select,T3,
+SSHOS,Auto lip sync,switch,T3,Marantz documents it; Denon units answer it too
+Z4,Zone 4 power volume source,media_player,T0,Older Marantz only; zone child device
