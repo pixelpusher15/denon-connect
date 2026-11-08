@@ -50,7 +50,7 @@ Apply these in order to every command in `docs/protocol/catalog.csv`.
 5. **Enabled by default:** only for an everyday receiver-wide or zone-wide setting, or a read-only value most people look at. Disable per-channel families, install-time settings, debug values and anything that changes more than once every few seconds.
 6. **Device info, not sensors:** model, firmware, serial and MAC go in device info.
 7. **Attribute or entity:** use an entity for anything that changes on its own, or that people will graph or automate on. Lists, and text over 255 characters, go in attributes, diagnostics or action responses.
-8. **Families follow the setup:** create channel entities from the channels the receiver reports, not the protocol maximum. This is how Subwoofer 2 appears.
+8. **Families follow the setup:** create channel entities from the channels the receiver reports, not the protocol maximum. This is how Subwoofer 2 appears. Speaker presets can report fewer channels (one preset on the test unit has one subwoofer instead of two): keep an entity once any preset reports its channel, and show it as unknown while the active preset lacks that channel. Deleting and recreating it on every preset switch would break dashboards and history.
 
 ## Settings that apply only in some states
 
@@ -61,6 +61,7 @@ Some settings are ignored in certain states, such as Dynamic EQ on a preset with
 - Setting it raises a translated `ServiceValidationError` that says why, when the known rule says it can't apply or the echo never arrives.
 - The condition is exposed as its own entity, such as `binary_sensor.audyssey_calibrated`, so a dashboard can grey out a control without guessing.
 - `unavailable` means only that the connection is down. Going unavailable on a mode change would leave gaps in history and fire automations for no reason.
+- Standby isn't a lost connection. The receiver answers nearly every query in standby, so settings stay available with real values while it's off, and only the media player shows off. Signal sensors read unknown when there is no signal.
 
 ## Zones
 

@@ -1,0 +1,1015 @@
+{"t": 0.045, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 0.121, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 0.2, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 0.276, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 0.301, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 0.381, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 0.452, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 0.533, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 0.614, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 0.687, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 0.764, "dir": "rx", "line": "OPSML END"}
+{"t": 1.039, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 2.014, "dir": "tx", "line": "PW?"}
+{"t": 2.085, "dir": "rx", "line": "PWSTANDBY"}
+{"t": 2.216, "dir": "tx", "line": "ZM?"}
+{"t": 2.253, "dir": "rx", "line": "ZMOFF"}
+{"t": 2.397, "dir": "tx", "line": "MV?"}
+{"t": 2.435, "dir": "rx", "line": "MV26"}
+{"t": 2.456, "dir": "rx", "line": "MVMAX 76"}
+{"t": 2.565, "dir": "tx", "line": "MU?"}
+{"t": 2.614, "dir": "rx", "line": "MUOFF"}
+{"t": 2.749, "dir": "tx", "line": "SI?"}
+{"t": 2.795, "dir": "rx", "line": "SIMPLAY"}
+{"t": 2.849, "dir": "rx", "line": "SVOFF"}
+{"t": 2.915, "dir": "tx", "line": "SV?"}
+{"t": 2.992, "dir": "rx", "line": "SVOFF"}
+{"t": 3.115, "dir": "tx", "line": "SD?"}
+{"t": 3.133, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 3.207, "dir": "rx", "line": "SDAUTO"}
+{"t": 3.269, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 3.295, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 3.349, "dir": "tx", "line": "MS?"}
+{"t": 3.37, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 3.418, "dir": "rx", "line": "MSNEURAL:X"}
+{"t": 3.432, "dir": "rx", "line": "PSDRC OFF"}
+{"t": 3.451, "dir": "rx", "line": "PSLFE 00"}
+{"t": 3.471, "dir": "rx", "line": "PSBAS 50"}
+{"t": 3.488, "dir": "rx", "line": "PSTRE 50"}
+{"t": 3.501, "dir": "rx", "line": "PSTONE CTRL OFF"}
+{"t": 3.531, "dir": "tx", "line": "BL?"}
+{"t": 3.537, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 3.662, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 3.862, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 3.923, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 3.972, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 4.048, "dir": "rx", "line": "SSINFAISFOR  / /.0"}
+{"t": 4.049, "dir": "tx", "line": "BTTX ?"}
+{"t": 4.104, "dir": "rx", "line": "BTTX OFF"}
+{"t": 4.114, "dir": "rx", "line": "BTTX SP"}
+{"t": 4.214, "dir": "tx", "line": "CV?"}
+{"t": 4.217, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 4.293, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 4.312, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 4.331, "dir": "rx", "line": "CVFL 50"}
+{"t": 4.341, "dir": "rx", "line": "CVFR 50"}
+{"t": 4.353, "dir": "rx", "line": "CVC 50"}
+{"t": 4.366, "dir": "rx", "line": "CVSL 50"}
+{"t": 4.377, "dir": "rx", "line": "CVSR 50"}
+{"t": 4.389, "dir": "rx", "line": "CVEND"}
+{"t": 4.414, "dir": "rx", "line": "CVFL 50"}
+{"t": 4.425, "dir": "rx", "line": "CVFR 50"}
+{"t": 4.44, "dir": "rx", "line": "CVC 50"}
+{"t": 4.445, "dir": "tx", "line": "CVTTR ?"}
+{"t": 4.45, "dir": "rx", "line": "CVSL 50"}
+{"t": 4.461, "dir": "rx", "line": "CVSR 50"}
+{"t": 4.474, "dir": "rx", "line": "CVEND"}
+{"t": 4.508, "dir": "rx", "line": "SSLEVFL 595"}
+{"t": 4.52, "dir": "rx", "line": "SSLEVFR 585"}
+{"t": 4.531, "dir": "rx", "line": "SSLEVC 57"}
+{"t": 4.544, "dir": "rx", "line": "SSLEVSL 57"}
+{"t": 4.556, "dir": "rx", "line": "SSLEVSR 61"}
+{"t": 4.567, "dir": "rx", "line": "SSLEVSBL 585"}
+{"t": 4.579, "dir": "rx", "line": "SSLEVSBR 57"}
+{"t": 4.591, "dir": "rx", "line": "SSLEVSB 50"}
+{"t": 4.604, "dir": "rx", "line": "SSLEVFHL 50"}
+{"t": 4.616, "dir": "rx", "line": "SSLEVFHR 50"}
+{"t": 4.628, "dir": "rx", "line": "SSLEVTFL 515"}
+{"t": 4.641, "dir": "rx", "line": "SSLEVTFR 53"}
+{"t": 4.653, "dir": "rx", "line": "SSLEVTML 50"}
+{"t": 4.664, "dir": "rx", "line": "SSLEVTMR 50"}
+{"t": 4.676, "dir": "rx", "line": "SSLEVFDL 50"}
+{"t": 4.688, "dir": "rx", "line": "SSLEVFDR 50"}
+{"t": 4.701, "dir": "rx", "line": "SSLEVSDL 50"}
+{"t": 4.712, "dir": "rx", "line": "SSLEVSDR 50"}
+{"t": 4.724, "dir": "rx", "line": "SSLEVFWL 50"}
+{"t": 4.736, "dir": "rx", "line": "SSLEVFWR 50"}
+{"t": 4.747, "dir": "rx", "line": "SSLEVTRL 515"}
+{"t": 4.76, "dir": "rx", "line": "SSLEVTRR 53"}
+{"t": 4.771, "dir": "rx", "line": "SSLEVRHL 50"}
+{"t": 4.785, "dir": "rx", "line": "SSLEVRHR 50"}
+{"t": 4.795, "dir": "rx", "line": "SSLEVBDL 50"}
+{"t": 4.808, "dir": "rx", "line": "SSLEVBDR 50"}
+{"t": 4.819, "dir": "rx", "line": "SSLEVSW 52"}
+{"t": 4.833, "dir": "rx", "line": "SSLEVSW2 555"}
+{"t": 4.845, "dir": "rx", "line": "SSLEV END"}
+{"t": 4.869, "dir": "rx", "line": "MVMAX 76"}
+{"t": 4.882, "dir": "rx", "line": "DCAUTO"}
+{"t": 4.948, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 4.963, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 4.963, "dir": "tx", "line": "DA ?"}
+{"t": 4.987, "dir": "rx", "line": "SSSPCFRO SMA"}
+{"t": 5.006, "dir": "rx", "line": "SSSPCCEN SMA"}
+{"t": 5.023, "dir": "rx", "line": "SSSPCSUA SMA"}
+{"t": 5.042, "dir": "rx", "line": "SSSPCSBK SMA"}
+{"t": 5.063, "dir": "rx", "line": "SSSPCSBK 2SP"}
+{"t": 5.078, "dir": "rx", "line": "SSSPCFRH NON"}
+{"t": 5.095, "dir": "rx", "line": "SSSPCTFR SMA"}
+{"t": 5.115, "dir": "rx", "line": "SSSPCTPM NON"}
+{"t": 5.131, "dir": "rx", "line": "SSSPCFRD NON"}
+{"t": 5.153, "dir": "rx", "line": "SSSPCSUD NON"}
+{"t": 5.167, "dir": "rx", "line": "SSSPCTPR SMA"}
+{"t": 5.187, "dir": "rx", "line": "SSSPCRHE NON"}
+{"t": 5.204, "dir": "rx", "line": "SSSPCBKD NON"}
+{"t": 5.222, "dir": "rx", "line": "SSSPCSWF 2SP"}
+{"t": 5.239, "dir": "rx", "line": "SSSDEFL 0225"}
+{"t": 5.258, "dir": "rx", "line": "SSSDEFR 0247"}
+{"t": 5.276, "dir": "rx", "line": "SSSDEC 0340"}
+{"t": 5.295, "dir": "rx", "line": "SSSDESL 0144"}
+{"t": 5.311, "dir": "rx", "line": "SSSDESR 0180"}
+{"t": 5.332, "dir": "rx", "line": "SSSDESBL 0187"}
+{"t": 5.349, "dir": "rx", "line": "SSSDESBR 0199"}
+{"t": 5.365, "dir": "rx", "line": "SSSDESB 0300"}
+{"t": 5.383, "dir": "rx", "line": "SSSDEFHL 0360"}
+{"t": 5.401, "dir": "rx", "line": "SSSDEFHR 0360"}
+{"t": 5.421, "dir": "rx", "line": "SSSDETFL 0183"}
+{"t": 5.439, "dir": "rx", "line": "SSSDETFR 0204"}
+{"t": 5.456, "dir": "rx", "line": "SSSDETML 0300"}
+{"t": 5.475, "dir": "rx", "line": "SSSDETMR 0300"}
+{"t": 5.492, "dir": "rx", "line": "SSSDEFDL 0360"}
+{"t": 5.503, "dir": "tx", "line": "DADRC ?"}
+{"t": 5.512, "dir": "rx", "line": "SSSDEFDR 0360"}
+{"t": 5.529, "dir": "rx", "line": "SSSDESDL 0300"}
+{"t": 5.545, "dir": "rx", "line": "SSSDESDR 0300"}
+{"t": 5.563, "dir": "rx", "line": "SSSDETRL 0205"}
+{"t": 5.582, "dir": "rx", "line": "SSSDETRR 0223"}
+{"t": 5.601, "dir": "rx", "line": "SSSDERHL 0300"}
+{"t": 5.617, "dir": "rx", "line": "SSSDERHR 0300"}
+{"t": 5.636, "dir": "rx", "line": "SSSDEBDL 0300"}
+{"t": 5.656, "dir": "rx", "line": "SSSDEBDR 0300"}
+{"t": 5.671, "dir": "rx", "line": "SSSDESW 0510"}
+{"t": 5.69, "dir": "rx", "line": "SSSDESW2 0360"}
+{"t": 5.709, "dir": "rx", "line": "SSSDESTP 02M"}
+{"t": 5.726, "dir": "rx", "line": "SSCFRFRO 120"}
+{"t": 5.744, "dir": "rx", "line": "SSCFRCEN 120"}
+{"t": 5.761, "dir": "rx", "line": "SSCFRSUA 120"}
+{"t": 5.781, "dir": "rx", "line": "SSCFRSBK 090"}
+{"t": 5.797, "dir": "rx", "line": "SSCFRFRH 080"}
+{"t": 5.816, "dir": "rx", "line": "SSCFRTFR 180"}
+{"t": 5.833, "dir": "rx", "line": "SSCFRTPM 080"}
+{"t": 5.853, "dir": "rx", "line": "SSCFRFRD 080"}
+{"t": 5.869, "dir": "rx", "line": "SSCFRSUD 080"}
+{"t": 5.888, "dir": "rx", "line": "SSCFRTPR 120"}
+{"t": 5.908, "dir": "rx", "line": "SSCFRRHE 080"}
+{"t": 5.924, "dir": "rx", "line": "SSCFRBKD 080"}
+{"t": 5.95, "dir": "rx", "line": "SSCFR ALL"}
+{"t": 5.95, "dir": "rx", "line": "SSCFRALL 100"}
+{"t": 5.998, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 6.013, "dir": "tx", "line": "DAODR ?"}
+{"t": 6.016, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 6.057, "dir": "rx", "line": "SSSDE END"}
+{"t": 6.075, "dir": "rx", "line": "SSCFR END"}
+{"t": 6.148, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 6.232, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 6.31, "dir": "rx", "line": "OPSML END"}
+{"t": 6.338, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 6.417, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 6.494, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 6.53, "dir": "tx", "line": "DC?"}
+{"t": 6.578, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 6.661, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 6.735, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 6.814, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 6.89, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 6.968, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 7.047, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 7.047, "dir": "tx", "line": "DIM ?"}
+{"t": 7.134, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 7.154, "dir": "rx", "line": "DIM BRI"}
+{"t": 7.226, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 7.28, "dir": "tx", "line": "ECO?"}
+{"t": 7.305, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 7.367, "dir": "rx", "line": "ECOOFF"}
+{"t": 7.4, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 7.478, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 7.5, "dir": "tx", "line": "HD?"}
+{"t": 7.562, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 7.64, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 7.718, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 7.796, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 7.874, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 7.952, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 8.025, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 8.045, "dir": "tx", "line": "MNMEN?"}
+{"t": 8.109, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 8.181, "dir": "rx", "line": "MNMEN OFF"}
+{"t": 8.212, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 8.284, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 8.312, "dir": "tx", "line": "MNZST?"}
+{"t": 8.362, "dir": "rx", "line": "MNZST OFF"}
+{"t": 8.385, "dir": "rx", "line": "OPSML END"}
+{"t": 8.43, "dir": "rx", "line": "MSNEURAL:X"}
+{"t": 8.449, "dir": "rx", "line": "PSDRC OFF"}
+{"t": 8.466, "dir": "rx", "line": "PSLFE 00"}
+{"t": 8.48, "dir": "tx", "line": "MSQUICK ?"}
+{"t": 8.486, "dir": "rx", "line": "PSBAS 50"}
+{"t": 8.505, "dir": "rx", "line": "PSTRE 50"}
+{"t": 8.519, "dir": "rx", "line": "PSTONE CTRL OFF"}
+{"t": 8.564, "dir": "rx", "line": "MSQUICK0"}
+{"t": 8.698, "dir": "tx", "line": "MSSMART ?"}
+{"t": 9.24, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 9.241, "dir": "tx", "line": "PSAUROMODE ?"}
+{"t": 9.362, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 9.502, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 9.561, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 9.613, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 9.662, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 9.713, "dir": "rx", "line": "SSINFAISFOR  / /.0"}
+{"t": 9.763, "dir": "tx", "line": "PSAUROPR ?"}
+{"t": 9.839, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 9.924, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 10.0, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 10.012, "dir": "rx", "line": "CVFL 50"}
+{"t": 10.028, "dir": "rx", "line": "CVFR 50"}
+{"t": 10.041, "dir": "rx", "line": "CVC 50"}
+{"t": 10.049, "dir": "rx", "line": "CVSL 50"}
+{"t": 10.063, "dir": "rx", "line": "CVSR 50"}
+{"t": 10.072, "dir": "rx", "line": "CVEND"}
+{"t": 10.101, "dir": "rx", "line": "SSLEVFL 595"}
+{"t": 10.115, "dir": "rx", "line": "SSLEVFR 585"}
+{"t": 10.126, "dir": "rx", "line": "SSLEVC 57"}
+{"t": 10.135, "dir": "rx", "line": "SSLEVSL 57"}
+{"t": 10.147, "dir": "rx", "line": "SSLEVSR 61"}
+{"t": 10.161, "dir": "rx", "line": "SSLEVSBL 585"}
+{"t": 10.171, "dir": "rx", "line": "SSLEVSBR 57"}
+{"t": 10.183, "dir": "rx", "line": "SSLEVSB 50"}
+{"t": 10.196, "dir": "rx", "line": "SSLEVFHL 50"}
+{"t": 10.208, "dir": "rx", "line": "SSLEVFHR 50"}
+{"t": 10.221, "dir": "rx", "line": "SSLEVTFL 515"}
+{"t": 10.232, "dir": "rx", "line": "SSLEVTFR 53"}
+{"t": 10.247, "dir": "rx", "line": "SSLEVTML 50"}
+{"t": 10.259, "dir": "rx", "line": "SSLEVTMR 50"}
+{"t": 10.268, "dir": "rx", "line": "SSLEVFDL 50"}
+{"t": 10.278, "dir": "tx", "line": "PSAUROST ?"}
+{"t": 10.279, "dir": "rx", "line": "SSLEVFDR 50"}
+{"t": 10.293, "dir": "rx", "line": "SSLEVSDL 50"}
+{"t": 10.304, "dir": "rx", "line": "SSLEVSDR 50"}
+{"t": 10.325, "dir": "rx", "line": "SSLEVFWL 50"}
+{"t": 10.328, "dir": "rx", "line": "SSLEVFWR 50"}
+{"t": 10.343, "dir": "rx", "line": "SSLEVTRL 515"}
+{"t": 10.353, "dir": "rx", "line": "SSLEVTRR 53"}
+{"t": 10.368, "dir": "rx", "line": "SSLEVRHL 50"}
+{"t": 10.377, "dir": "rx", "line": "SSLEVRHR 50"}
+{"t": 10.389, "dir": "rx", "line": "SSLEVBDL 50"}
+{"t": 10.4, "dir": "rx", "line": "SSLEVBDR 50"}
+{"t": 10.412, "dir": "rx", "line": "SSLEVSW 52"}
+{"t": 10.426, "dir": "rx", "line": "SSLEVSW2 555"}
+{"t": 10.438, "dir": "rx", "line": "SSLEV END"}
+{"t": 10.461, "dir": "rx", "line": "SSSPCFRO SMA"}
+{"t": 10.48, "dir": "rx", "line": "SSSPCCEN SMA"}
+{"t": 10.498, "dir": "rx", "line": "SSSPCSUA SMA"}
+{"t": 10.515, "dir": "rx", "line": "SSSPCSBK SMA"}
+{"t": 10.532, "dir": "rx", "line": "SSSPCSBK 2SP"}
+{"t": 10.552, "dir": "rx", "line": "SSSPCFRH NON"}
+{"t": 10.569, "dir": "rx", "line": "SSSPCTFR SMA"}
+{"t": 10.586, "dir": "rx", "line": "SSSPCTPM NON"}
+{"t": 10.603, "dir": "rx", "line": "SSSPCFRD NON"}
+{"t": 10.622, "dir": "rx", "line": "SSSPCSUD NON"}
+{"t": 10.639, "dir": "rx", "line": "SSSPCTPR SMA"}
+{"t": 10.66, "dir": "rx", "line": "SSSPCRHE NON"}
+{"t": 10.679, "dir": "rx", "line": "SSSPCBKD NON"}
+{"t": 10.695, "dir": "rx", "line": "SSSPCSWF 2SP"}
+{"t": 10.713, "dir": "rx", "line": "SSSDEFL 0225"}
+{"t": 10.731, "dir": "rx", "line": "SSSDEFR 0247"}
+{"t": 10.749, "dir": "rx", "line": "SSSDEC 0340"}
+{"t": 10.766, "dir": "rx", "line": "SSSDESL 0144"}
+{"t": 10.784, "dir": "rx", "line": "SSSDESR 0180"}
+{"t": 10.802, "dir": "rx", "line": "SSSDESBL 0187"}
+{"t": 10.82, "dir": "rx", "line": "SSSDESBR 0199"}
+{"t": 10.82, "dir": "tx", "line": "PSBAS ?"}
+{"t": 10.838, "dir": "rx", "line": "SSSDESB 0300"}
+{"t": 10.855, "dir": "rx", "line": "SSSDEFHL 0360"}
+{"t": 10.875, "dir": "rx", "line": "SSSDEFHR 0360"}
+{"t": 10.893, "dir": "rx", "line": "SSSDETFL 0183"}
+{"t": 10.913, "dir": "rx", "line": "SSSDETFR 0204"}
+{"t": 10.929, "dir": "rx", "line": "SSSDETML 0300"}
+{"t": 10.946, "dir": "rx", "line": "SSSDETMR 0300"}
+{"t": 10.963, "dir": "rx", "line": "SSSDEFDL 0360"}
+{"t": 10.983, "dir": "rx", "line": "SSSDEFDR 0360"}
+{"t": 11.002, "dir": "rx", "line": "SSSDESDL 0300"}
+{"t": 11.017, "dir": "rx", "line": "SSSDESDR 0300"}
+{"t": 11.036, "dir": "rx", "line": "SSSDETRL 0205"}
+{"t": 11.053, "dir": "rx", "line": "SSSDETRR 0223"}
+{"t": 11.072, "dir": "rx", "line": "SSSDERHL 0300"}
+{"t": 11.09, "dir": "rx", "line": "SSSDERHR 0300"}
+{"t": 11.11, "dir": "rx", "line": "SSSDEBDL 0300"}
+{"t": 11.125, "dir": "rx", "line": "SSSDEBDR 0300"}
+{"t": 11.145, "dir": "rx", "line": "SSSDESW 0510"}
+{"t": 11.162, "dir": "rx", "line": "SSSDESW2 0360"}
+{"t": 11.18, "dir": "rx", "line": "SSSDESTP 02M"}
+{"t": 11.199, "dir": "rx", "line": "SSCFRFRO 120"}
+{"t": 11.216, "dir": "rx", "line": "SSCFRCEN 120"}
+{"t": 11.233, "dir": "rx", "line": "SSCFRSUA 120"}
+{"t": 11.252, "dir": "rx", "line": "SSCFRSBK 090"}
+{"t": 11.27, "dir": "rx", "line": "SSCFRFRH 080"}
+{"t": 11.289, "dir": "rx", "line": "SSCFRTFR 180"}
+{"t": 11.306, "dir": "rx", "line": "SSCFRTPM 080"}
+{"t": 11.327, "dir": "rx", "line": "SSCFRFRD 080"}
+{"t": 11.342, "dir": "rx", "line": "SSCFRSUD 080"}
+{"t": 11.342, "dir": "tx", "line": "PSBSC ?"}
+{"t": 11.361, "dir": "rx", "line": "SSCFRTPR 120"}
+{"t": 11.378, "dir": "rx", "line": "SSCFRRHE 080"}
+{"t": 11.397, "dir": "rx", "line": "SSCFRBKD 080"}
+{"t": 11.436, "dir": "rx", "line": "SSCFR ALL"}
+{"t": 11.436, "dir": "rx", "line": "SSCFRALL 100"}
+{"t": 11.436, "dir": "rx", "line": "PSBAS 50"}
+{"t": 11.452, "dir": "rx", "line": "MVMAX 76"}
+{"t": 11.463, "dir": "rx", "line": "DCAUTO"}
+{"t": 11.518, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 11.554, "dir": "rx", "line": "SSSDE END"}
+{"t": 11.572, "dir": "rx", "line": "SSCFR END"}
+{"t": 11.638, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 11.667, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 11.731, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 11.779, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 11.788, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 11.835, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 11.863, "dir": "tx", "line": "PSCEG ?"}
+{"t": 11.91, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 11.92, "dir": "rx", "line": "OPSML END"}
+{"t": 11.954, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 12.034, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 12.112, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 12.188, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 12.266, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 12.344, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 12.395, "dir": "tx", "line": "PSCEI ?"}
+{"t": 12.423, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 12.513, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 12.578, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 12.656, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 12.734, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 12.818, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 12.892, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 12.928, "dir": "tx", "line": "PSCEN ?"}
+{"t": 12.987, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 13.066, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 13.149, "dir": "rx", "line": "OPSML END"}
+{"t": 13.179, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 13.256, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 13.334, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 13.413, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 13.444, "dir": "tx", "line": "PSCES ?"}
+{"t": 13.482, "dir": "rx", "line": "PSCES ON"}
+{"t": 13.509, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 13.588, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 13.612, "dir": "tx", "line": "PSCINEMA EQ. ?"}
+{"t": 13.65, "dir": "rx", "line": "PSCINEMA EQ.OFF"}
+{"t": 13.682, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 13.761, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 13.779, "dir": "tx", "line": "PSCLV ?"}
+{"t": 13.819, "dir": "rx", "line": "SSLEVC 57"}
+{"t": 13.843, "dir": "rx", "line": "PSCLV 57"}
+{"t": 13.874, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 13.952, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 13.961, "dir": "tx", "line": "PSCNTAMT ?"}
+{"t": 14.018, "dir": "rx", "line": "PSCNTAMT 04"}
+{"t": 14.049, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 14.127, "dir": "tx", "line": "PSDEH ?"}
+{"t": 14.13, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 14.223, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 14.291, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 14.368, "dir": "rx", "line": "OPSML END"}
+{"t": 14.581, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 14.644, "dir": "tx", "line": "PSDEL ?"}
+{"t": 14.685, "dir": "rx", "line": "PSDEL 000"}
+{"t": 14.812, "dir": "tx", "line": "PSDELAY ?"}
+{"t": 14.887, "dir": "rx", "line": "PSDELAY 000"}
+{"t": 14.95, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 15.011, "dir": "tx", "line": "PSDIC ?"}
+{"t": 15.073, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 15.115, "dir": "rx", "line": "PSDIC 00"}
+{"t": 15.227, "dir": "tx", "line": "PSDIL ?"}
+{"t": 15.622, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 15.745, "dir": "tx", "line": "PSDIM ?"}
+{"t": 16.016, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 16.09, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 16.18, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 16.26, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 16.293, "dir": "tx", "line": "PSDRC ?"}
+{"t": 16.332, "dir": "rx", "line": "PSDRC OFF"}
+{"t": 16.36, "dir": "rx", "line": "OPSML END"}
+{"t": 16.39, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 16.461, "dir": "tx", "line": "PSDSX ?"}
+{"t": 16.467, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 16.55, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 16.629, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 16.708, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 16.784, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 16.863, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 16.94, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 16.993, "dir": "tx", "line": "PSDYNEQ ?"}
+{"t": 17.018, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 17.065, "dir": "rx", "line": "PSDYNEQ OFF"}
+{"t": 17.114, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 17.178, "dir": "tx", "line": "PSDYNVOL ?"}
+{"t": 17.194, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 17.238, "dir": "rx", "line": "PSDYNVOL OFF"}
+{"t": 17.291, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 17.318, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 17.344, "dir": "tx", "line": "PSEFF ?"}
+{"t": 17.385, "dir": "rx", "line": "PSEFF 00"}
+{"t": 17.416, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 17.493, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 17.527, "dir": "tx", "line": "PSFH: ?"}
+{"t": 17.577, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 17.655, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 17.732, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 17.811, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 17.888, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 17.966, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 18.044, "dir": "tx", "line": "PSFRONT?"}
+{"t": 18.045, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 18.123, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 18.163, "dir": "rx", "line": "SSFRSDST SPA"}
+{"t": 18.179, "dir": "rx", "line": "PSFRONT SPA"}
+{"t": 18.239, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 18.311, "dir": "tx", "line": "PSGEQ ?"}
+{"t": 18.324, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 18.397, "dir": "rx", "line": "PSGEQ OFF"}
+{"t": 18.418, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 18.501, "dir": "rx", "line": "OPSML END"}
+{"t": 18.501, "dir": "tx", "line": "PSHEQ ?"}
+{"t": 18.588, "dir": "rx", "line": "PSHEQ OFF"}
+{"t": 18.674, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 18.71, "dir": "tx", "line": "PSIMAX ?"}
+{"t": 18.757, "dir": "rx", "line": "PSIMAX AUTO"}
+{"t": 18.877, "dir": "tx", "line": "PSIMAXAUD ?"}
+{"t": 18.96, "dir": "rx", "line": "PSIMAXAUD AUTO"}
+{"t": 19.061, "dir": "tx", "line": "PSIMAXHPF ?"}
+{"t": 19.104, "dir": "rx", "line": "PSIMAXHPF 080"}
+{"t": 19.227, "dir": "tx", "line": "PSIMAXLPF ?"}
+{"t": 19.31, "dir": "rx", "line": "PSIMAXLPF 120"}
+{"t": 19.427, "dir": "tx", "line": "PSIMAXSWM ?"}
+{"t": 19.512, "dir": "rx", "line": "PSIMAXSWM OFF"}
+{"t": 19.644, "dir": "tx", "line": "PSIMAXSWO ?"}
+{"t": 20.175, "dir": "tx", "line": "PSLFC ?"}
+{"t": 20.245, "dir": "rx", "line": "PSLFC OFF"}
+{"t": 20.391, "dir": "tx", "line": "PSLFE ?"}
+{"t": 20.43, "dir": "rx", "line": "PSLFE 00"}
+{"t": 20.544, "dir": "tx", "line": "PSLFL ?"}
+{"t": 20.553, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 20.668, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 20.754, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 20.802, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 20.894, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 20.963, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 21.059, "dir": "tx", "line": "PSLOM ?"}
+{"t": 21.097, "dir": "rx", "line": "PSLOM OFF"}
+{"t": 21.184, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 21.244, "dir": "tx", "line": "PSMDAX ?"}
+{"t": 21.639, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 21.713, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 21.759, "dir": "tx", "line": "PSMULTEQ: ?"}
+{"t": 21.808, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 21.857, "dir": "rx", "line": "PSMULTEQ:AUDYSSEY"}
+{"t": 21.904, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 21.971, "dir": "tx", "line": "PSNEURAL ?"}
+{"t": 21.988, "dir": "rx", "line": "OPSML END"}
+{"t": 22.018, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 22.032, "dir": "rx", "line": "PSNEURAL ON"}
+{"t": 22.112, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 22.143, "dir": "tx", "line": "PSPAN ?"}
+{"t": 22.199, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 22.275, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 22.352, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 22.43, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 22.51, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 22.587, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 22.664, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 22.691, "dir": "tx", "line": "PSREFLEV ?"}
+{"t": 22.748, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 22.794, "dir": "rx", "line": "PSREFLEV 0"}
+{"t": 22.841, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 22.868, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 22.909, "dir": "tx", "line": "PSRSTR ?"}
+{"t": 22.953, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 22.987, "dir": "rx", "line": "PSRSTR OFF"}
+{"t": 23.052, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 23.108, "dir": "tx", "line": "PSRSZ ?"}
+{"t": 23.127, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 23.211, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 23.289, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 23.368, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 23.447, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 23.523, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 23.601, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 23.625, "dir": "tx", "line": "PSSP: ?"}
+{"t": 23.662, "dir": "rx", "line": "PSSP:HF"}
+{"t": 23.696, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 23.769, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 23.792, "dir": "tx", "line": "PSSPV ?"}
+{"t": 23.854, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 23.875, "dir": "rx", "line": "PSSPV ON"}
+{"t": 23.949, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 24.009, "dir": "tx", "line": "PSSTH ?"}
+{"t": 24.024, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 24.105, "dir": "rx", "line": "OPSML END"}
+{"t": 24.324, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 24.542, "dir": "tx", "line": "PSSTW ?"}
+{"t": 25.059, "dir": "tx", "line": "PSSWL ?"}
+{"t": 25.098, "dir": "rx", "line": "PSSWL 52"}
+{"t": 25.116, "dir": "rx", "line": "PSSWL2 555"}
+{"t": 25.224, "dir": "tx", "line": "PSSWR ?"}
+{"t": 25.26, "dir": "rx", "line": "PSSWR ON"}
+{"t": 25.391, "dir": "tx", "line": "PSTONE CTRL ?"}
+{"t": 25.426, "dir": "rx", "line": "PSTONE CTRL OFF"}
+{"t": 25.559, "dir": "tx", "line": "PSTRE ?"}
+{"t": 25.598, "dir": "rx", "line": "PSTRE 50"}
+{"t": 25.725, "dir": "tx", "line": "PV?"}
+{"t": 25.793, "dir": "rx", "line": "PVOFF"}
+{"t": 25.939, "dir": "tx", "line": "PVBR ?"}
+{"t": 25.98, "dir": "rx", "line": "PVBR 050"}
+{"t": 26.105, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 26.105, "dir": "tx", "line": "PVCM ?"}
+{"t": 26.228, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 26.369, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 26.418, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 26.513, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 26.586, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 26.641, "dir": "tx", "line": "PVCN ?"}
+{"t": 26.699, "dir": "rx", "line": "PVCN 050"}
+{"t": 26.754, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 26.808, "dir": "tx", "line": "PVDNR ?"}
+{"t": 26.863, "dir": "rx", "line": "PVDNR OFF"}
+{"t": 26.974, "dir": "tx", "line": "PVENH ?"}
+{"t": 27.069, "dir": "rx", "line": "PVENH 00"}
+{"t": 27.174, "dir": "tx", "line": "PVST ?"}
+{"t": 27.191, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 27.247, "dir": "rx", "line": "PVST 050"}
+{"t": 27.286, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 27.376, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 27.376, "dir": "tx", "line": "RM ?"}
+{"t": 27.46, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 27.544, "dir": "rx", "line": "OPSML END"}
+{"t": 27.573, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 27.658, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 27.73, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 27.806, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 27.884, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 27.893, "dir": "tx", "line": "SLP?"}
+{"t": 27.941, "dir": "rx", "line": "SLPOFF"}
+{"t": 27.988, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 28.058, "dir": "tx", "line": "SPPR ?"}
+{"t": 28.067, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 28.151, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 28.167, "dir": "rx", "line": "SPPR 1"}
+{"t": 28.247, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 28.276, "dir": "tx", "line": "SSBLN ?"}
+{"t": 28.328, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 28.403, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 28.431, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 28.51, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 28.586, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 28.665, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 28.742, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 28.79, "dir": "tx", "line": "SSCVO ?"}
+{"t": 28.828, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 28.908, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 28.983, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 29.06, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 29.138, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 29.218, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 29.29, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 29.307, "dir": "tx", "line": "SSHOS ?"}
+{"t": 29.374, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 29.396, "dir": "rx", "line": "SSHOSCONARC OFF"}
+{"t": 29.414, "dir": "rx", "line": "SSHOSCONPSV OFF"}
+{"t": 29.43, "dir": "rx", "line": "SSHOSSMN ON"}
+{"t": 29.455, "dir": "rx", "line": "SSHOSRSS POS"}
+{"t": 29.474, "dir": "rx", "line": "SSHOSSHP OFF"}
+{"t": 29.503, "dir": "rx", "line": "SSHOSCON ON"}
+{"t": 29.503, "dir": "tx", "line": "STBY?"}
+{"t": 29.532, "dir": "rx", "line": "SSHOSCONSTS HD1"}
+{"t": 29.556, "dir": "rx", "line": "SSHOSIPS OFF"}
+{"t": 29.575, "dir": "rx", "line": "SSHOSCONPOF ALL"}
+{"t": 29.592, "dir": "rx", "line": "SSHOSIPM AUT"}
+{"t": 29.629, "dir": "rx", "line": "SSHOSPAS ON"}
+{"t": 29.646, "dir": "rx", "line": "SSHOSTAS ON"}
+{"t": 29.668, "dir": "rx", "line": "STBYOFF"}
+{"t": 29.699, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 29.718, "dir": "rx", "line": "SSHOS END"}
+{"t": 29.772, "dir": "tx", "line": "TFAN?"}
+{"t": 29.789, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 29.837, "dir": "rx", "line": "TFAN009210"}
+{"t": 29.89, "dir": "rx", "line": "OPSML END"}
+{"t": 29.917, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 29.939, "dir": "tx", "line": "TFANNAME?"}
+{"t": 30.474, "dir": "tx", "line": "TFHD?"}
+{"t": 30.992, "dir": "tx", "line": "TMAN?"}
+{"t": 31.06, "dir": "rx", "line": "TMANFM"}
+{"t": 31.078, "dir": "rx", "line": "TMANAUTO"}
+{"t": 31.158, "dir": "rx", "line": "TPAN01"}
+{"t": 31.174, "dir": "rx", "line": "TFAN009210"}
+{"t": 31.19, "dir": "tx", "line": "TMHD?"}
+{"t": 31.666, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 31.72, "dir": "tx", "line": "ANNAME?"}
+{"t": 31.725, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 31.991, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 32.04, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 32.131, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 32.202, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 32.255, "dir": "tx", "line": "TPAN?"}
+{"t": 32.313, "dir": "rx", "line": "TPAN01"}
+{"t": 32.368, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 32.422, "dir": "tx", "line": "TPHD?"}
+{"t": 32.761, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 32.837, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 32.927, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 32.939, "dir": "tx", "line": "TR?"}
+{"t": 32.998, "dir": "rx", "line": "TR1 OFF"}
+{"t": 33.028, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 33.104, "dir": "tx", "line": "VSASP ?"}
+{"t": 33.112, "dir": "rx", "line": "OPSML END"}
+{"t": 33.147, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 33.184, "dir": "rx", "line": "VSASPFUL"}
+{"t": 33.243, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 33.321, "dir": "tx", "line": "VSAUDIO ?"}
+{"t": 33.323, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 33.404, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 33.433, "dir": "rx", "line": "VSAUDIO AMP"}
+{"t": 33.5, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 33.539, "dir": "tx", "line": "VSMONI ?"}
+{"t": 33.585, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 33.609, "dir": "rx", "line": "VSMONIAUTO"}
+{"t": 33.681, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 33.738, "dir": "tx", "line": "VSSC ?"}
+{"t": 33.759, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 33.843, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 33.922, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 34.0, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 34.022, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 34.102, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 34.178, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 34.256, "dir": "tx", "line": "VSSCH ?"}
+{"t": 34.256, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 34.3, "dir": "rx", "line": "VSSCHAUTO"}
+{"t": 34.359, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 34.436, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 34.436, "dir": "tx", "line": "VSVPM ?"}
+{"t": 34.48, "dir": "rx", "line": "VSVPMAUTO"}
+{"t": 34.539, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 34.616, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 34.616, "dir": "tx", "line": "VSVST ?"}
+{"t": 34.7, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 34.779, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 34.856, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 34.929, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 35.012, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 35.109, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 35.153, "dir": "tx", "line": "Z2?"}
+{"t": 35.163, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 35.232, "dir": "rx", "line": "Z2OFF"}
+{"t": 35.242, "dir": "rx", "line": "Z2DVD"}
+{"t": 35.257, "dir": "rx", "line": "Z240"}
+{"t": 35.284, "dir": "rx", "line": "SVOFF"}
+{"t": 35.313, "dir": "rx", "line": "OPSML END"}
+{"t": 35.354, "dir": "tx", "line": "Z2SMART ?"}
+{"t": 35.473, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 35.855, "dir": "tx", "line": "Z2STBY?"}
+{"t": 35.901, "dir": "rx", "line": "Z2STBYOFF"}
+{"t": 36.021, "dir": "tx", "line": "Z3SMART ?"}
+{"t": 36.539, "dir": "tx", "line": "Z2CS?"}
+{"t": 36.63, "dir": "rx", "line": "Z2CSST"}
+{"t": 36.738, "dir": "tx", "line": "Z2CV?"}
+{"t": 36.776, "dir": "rx", "line": "Z2CVFL 50"}
+{"t": 36.789, "dir": "rx", "line": "Z2CVFR 50"}
+{"t": 36.905, "dir": "tx", "line": "Z2HDA?"}
+{"t": 36.956, "dir": "rx", "line": "Z2HDA THR"}
+{"t": 37.072, "dir": "tx", "line": "Z2HPF?"}
+{"t": 37.132, "dir": "rx", "line": "Z2HPFOFF"}
+{"t": 37.238, "dir": "tx", "line": "Z2MU?"}
+{"t": 37.257, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 37.302, "dir": "rx", "line": "Z2MUOFF"}
+{"t": 37.397, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 37.404, "dir": "tx", "line": "Z2PSBAS ?"}
+{"t": 37.475, "dir": "rx", "line": "Z2PSBAS 50"}
+{"t": 37.566, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 37.605, "dir": "tx", "line": "Z2PSTRE ?"}
+{"t": 37.618, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 37.708, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 37.742, "dir": "rx", "line": "Z2PSTRE 50"}
+{"t": 37.802, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 37.882, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 37.882, "dir": "tx", "line": "Z2QUICK ?"}
+{"t": 37.931, "dir": "rx", "line": "Z2QUICK0"}
+{"t": 38.036, "dir": "tx", "line": "Z2SLP?"}
+{"t": 38.087, "dir": "rx", "line": "Z2SLPOFF"}
+{"t": 38.205, "dir": "tx", "line": "Z3?"}
+{"t": 38.327, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 38.406, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 38.489, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 38.566, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 38.651, "dir": "rx", "line": "OPSML END"}
+{"t": 38.678, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 38.721, "dir": "tx", "line": "Z3CS?"}
+{"t": 38.763, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 38.84, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 38.919, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 38.996, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 39.074, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 39.154, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 39.23, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 39.254, "dir": "tx", "line": "Z3CV?"}
+{"t": 39.315, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 39.393, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 39.47, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 39.545, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 39.575, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 39.65, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 39.73, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 39.771, "dir": "tx", "line": "Z3HPF?"}
+{"t": 39.812, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 39.892, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 39.969, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 40.049, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 40.125, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 40.203, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 40.282, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 40.286, "dir": "tx", "line": "Z3MU?"}
+{"t": 40.359, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 40.439, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 40.523, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 40.595, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 40.672, "dir": "rx", "line": "OPSML END"}
+{"t": 40.787, "dir": "tx", "line": "Z3PSBAS ?"}
+{"t": 40.891, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 41.302, "dir": "tx", "line": "Z3PSTRE ?"}
+{"t": 41.819, "dir": "tx", "line": "Z3QUICK ?"}
+{"t": 42.353, "dir": "tx", "line": "Z3SLP?"}
+{"t": 42.796, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 42.852, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 42.869, "dir": "tx", "line": "Z3STBY?"}
+{"t": 43.002, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 43.05, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 43.151, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 43.211, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 43.403, "dir": "tx", "line": "Z4?"}
+{"t": 43.416, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 43.87, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 43.905, "dir": "tx", "line": "SSLEV ?"}
+{"t": 43.942, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 43.993, "dir": "rx", "line": "SSLEVFL 595"}
+{"t": 44.006, "dir": "rx", "line": "SSLEVFR 585"}
+{"t": 44.017, "dir": "rx", "line": "SSLEVC 57"}
+{"t": 44.032, "dir": "rx", "line": "SSLEVSL 57"}
+{"t": 44.041, "dir": "rx", "line": "SSLEVSR 61"}
+{"t": 44.053, "dir": "rx", "line": "SSLEVSBL 585"}
+{"t": 44.067, "dir": "rx", "line": "SSLEVSBR 57"}
+{"t": 44.078, "dir": "rx", "line": "SSLEVSB 50"}
+{"t": 44.089, "dir": "rx", "line": "SSLEVFHL 50"}
+{"t": 44.102, "dir": "rx", "line": "SSLEVFHR 50"}
+{"t": 44.102, "dir": "tx", "line": "SSSPC ?"}
+{"t": 44.115, "dir": "rx", "line": "SSLEVTFL 515"}
+{"t": 44.128, "dir": "rx", "line": "SSLEVTFR 53"}
+{"t": 44.14, "dir": "rx", "line": "SSLEVTML 50"}
+{"t": 44.153, "dir": "rx", "line": "SSLEVTMR 50"}
+{"t": 44.162, "dir": "rx", "line": "SSLEVFDL 50"}
+{"t": 44.175, "dir": "rx", "line": "SSLEVFDR 50"}
+{"t": 44.188, "dir": "rx", "line": "SSLEVSDL 50"}
+{"t": 44.199, "dir": "rx", "line": "SSLEVSDR 50"}
+{"t": 44.214, "dir": "rx", "line": "SSLEVFWL 50"}
+{"t": 44.222, "dir": "rx", "line": "SSLEVFWR 50"}
+{"t": 44.235, "dir": "rx", "line": "SSLEVTRL 515"}
+{"t": 44.245, "dir": "rx", "line": "SSLEVTRR 53"}
+{"t": 44.26, "dir": "rx", "line": "SSLEVRHL 50"}
+{"t": 44.269, "dir": "rx", "line": "SSLEVRHR 50"}
+{"t": 44.281, "dir": "rx", "line": "SSLEVBDL 50"}
+{"t": 44.293, "dir": "rx", "line": "SSLEVBDR 50"}
+{"t": 44.305, "dir": "rx", "line": "SSLEVSW 52"}
+{"t": 44.321, "dir": "rx", "line": "SSLEVSW2 555"}
+{"t": 44.329, "dir": "rx", "line": "SSLEV END"}
+{"t": 44.391, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 44.426, "dir": "rx", "line": "SSSPCFRO SMA"}
+{"t": 44.444, "dir": "rx", "line": "SSSPCCEN SMA"}
+{"t": 44.461, "dir": "rx", "line": "SSSPCSUA SMA"}
+{"t": 44.48, "dir": "rx", "line": "SSSPCSBK SMA"}
+{"t": 44.497, "dir": "rx", "line": "SSSPCSBK 2SP"}
+{"t": 44.516, "dir": "rx", "line": "SSSPCFRH NON"}
+{"t": 44.534, "dir": "rx", "line": "SSSPCTFR SMA"}
+{"t": 44.553, "dir": "tx", "line": "SSCFR ?"}
+{"t": 44.555, "dir": "rx", "line": "SSSPCTPM NON"}
+{"t": 44.57, "dir": "rx", "line": "SSSPCFRD NON"}
+{"t": 44.594, "dir": "rx", "line": "SSSPCSUD NON"}
+{"t": 44.613, "dir": "rx", "line": "SSSPCTPR SMA"}
+{"t": 44.63, "dir": "rx", "line": "SSSPCRHE NON"}
+{"t": 44.649, "dir": "rx", "line": "SSSPCBKD NON"}
+{"t": 44.666, "dir": "rx", "line": "SSSPCSWF 2SP"}
+{"t": 44.69, "dir": "rx", "line": "SSCFRFRO 120"}
+{"t": 44.711, "dir": "rx", "line": "SSCFRCEN 120"}
+{"t": 44.727, "dir": "rx", "line": "SSCFRSUA 120"}
+{"t": 44.745, "dir": "rx", "line": "SSCFRSBK 090"}
+{"t": 44.763, "dir": "rx", "line": "SSCFRFRH 080"}
+{"t": 44.78, "dir": "rx", "line": "SSCFRTFR 180"}
+{"t": 44.799, "dir": "rx", "line": "SSCFRTPM 080"}
+{"t": 44.816, "dir": "rx", "line": "SSCFRFRD 080"}
+{"t": 44.816, "dir": "tx", "line": "SSSDE ?"}
+{"t": 44.834, "dir": "rx", "line": "SSCFRSUD 080"}
+{"t": 44.853, "dir": "rx", "line": "SSCFRTPR 120"}
+{"t": 44.87, "dir": "rx", "line": "SSCFRRHE 080"}
+{"t": 44.892, "dir": "rx", "line": "SSCFRBKD 080"}
+{"t": 44.918, "dir": "rx", "line": "SSCFR ALL"}
+{"t": 44.919, "dir": "rx", "line": "SSCFRALL 100"}
+{"t": 44.967, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 44.998, "dir": "rx", "line": "SSCFR END"}
+{"t": 45.022, "dir": "rx", "line": "SSSDEFL 0225"}
+{"t": 45.039, "dir": "rx", "line": "SSSDEFR 0247"}
+{"t": 45.057, "dir": "rx", "line": "SSSDEC 0340"}
+{"t": 45.075, "dir": "rx", "line": "SSSDESL 0144"}
+{"t": 45.095, "dir": "rx", "line": "SSSDESR 0180"}
+{"t": 45.112, "dir": "rx", "line": "SSSDESBL 0187"}
+{"t": 45.129, "dir": "rx", "line": "SSSDESBR 0199"}
+{"t": 45.148, "dir": "rx", "line": "SSSDESB 0300"}
+{"t": 45.148, "dir": "tx", "line": "OPSMLALL ?"}
+{"t": 45.165, "dir": "rx", "line": "SSSDEFHL 0360"}
+{"t": 45.188, "dir": "rx", "line": "SSSDEFHR 0360"}
+{"t": 45.207, "dir": "rx", "line": "SSSDETFL 0183"}
+{"t": 45.226, "dir": "rx", "line": "SSSDETFR 0204"}
+{"t": 45.244, "dir": "rx", "line": "SSSDETML 0300"}
+{"t": 45.261, "dir": "rx", "line": "SSSDETMR 0300"}
+{"t": 45.281, "dir": "rx", "line": "SSSDEFDL 0360"}
+{"t": 45.296, "dir": "rx", "line": "SSSDEFDR 0360"}
+{"t": 45.315, "dir": "rx", "line": "SSSDESDL 0300"}
+{"t": 45.335, "dir": "rx", "line": "SSSDESDR 0300"}
+{"t": 45.351, "dir": "rx", "line": "SSSDETRL 0205"}
+{"t": 45.369, "dir": "rx", "line": "SSSDETRR 0223"}
+{"t": 45.388, "dir": "rx", "line": "SSSDERHL 0300"}
+{"t": 45.404, "dir": "rx", "line": "SSSDERHR 0300"}
+{"t": 45.424, "dir": "rx", "line": "SSSDEBDL 0300"}
+{"t": 45.443, "dir": "rx", "line": "SSSDEBDR 0300"}
+{"t": 45.46, "dir": "rx", "line": "SSSDESW 0510"}
+{"t": 45.476, "dir": "rx", "line": "SSSDESW2 0360"}
+{"t": 45.495, "dir": "rx", "line": "SSSDESTP 02M"}
+{"t": 45.551, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 45.569, "dir": "rx", "line": "OPSML END"}
+{"t": 45.601, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 45.615, "dir": "rx", "line": "SSSDE END"}
+{"t": 45.652, "dir": "tx", "line": "OPSML ?"}
+{"t": 45.689, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 45.78, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 45.816, "dir": "tx", "line": "SSFUN ?"}
+{"t": 45.864, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 46.147, "dir": "rx", "line": "SSFUNDVD DVD             "}
+{"t": 46.147, "dir": "rx", "line": "SSFUNBD Renamed BD    "}
+{"t": 46.147, "dir": "rx", "line": "SSFUNTV TV Audio        "}
+{"t": 46.147, "dir": "rx", "line": "SSFUNSAT/CBL Renamed SAT/CBL   "}
+{"t": 46.147, "dir": "rx", "line": "SSFUNMPLAY Renamed MPLAY        "}
+{"t": 46.147, "dir": "rx", "line": "SSFUNGAME Renamed GAME            "}
+{"t": 46.147, "dir": "rx", "line": "SSFUNAUX1 AUX             "}
+{"t": 46.147, "dir": "rx", "line": "SSFUNCD CD (Audio In)   "}
+{"t": 46.147, "dir": "rx", "line": "SSFUN8K Renamed 8K"}
+{"t": 46.147, "dir": "rx", "line": "SSFUNPHONO Phono           "}
+{"t": 46.147, "dir": "rx", "line": "SSFUN END"}
+{"t": 46.147, "dir": "rx", "line": "OPSML END"}
+{"t": 46.147, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 46.198, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 46.251, "dir": "tx", "line": "SSSOD ?"}
+{"t": 46.275, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 46.317, "dir": "rx", "line": "SSSODDVD USE"}
+{"t": 46.33, "dir": "rx", "line": "SSSODBD USE"}
+{"t": 46.34, "dir": "rx", "line": "SSSODTV USE"}
+{"t": 46.353, "dir": "rx", "line": "SSSODSAT/CBL USE"}
+{"t": 46.367, "dir": "rx", "line": "SSSODMPLAY USE"}
+{"t": 46.378, "dir": "rx", "line": "SSSODGAME USE"}
+{"t": 46.388, "dir": "rx", "line": "SSSODAUX1 USE"}
+{"t": 46.401, "dir": "rx", "line": "SSSODCD DEL"}
+{"t": 46.413, "dir": "rx", "line": "SSSOD8K USE"}
+{"t": 46.424, "dir": "rx", "line": "SSSODPHONO DEL"}
+{"t": 46.434, "dir": "tx", "line": "SSVCTZMA ?"}
+{"t": 46.437, "dir": "rx", "line": "SSSODTUNER DEL"}
+{"t": 46.451, "dir": "rx", "line": "SSSODNET USE"}
+{"t": 46.461, "dir": "rx", "line": "SSSOD END"}
+{"t": 46.529, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 46.557, "dir": "rx", "line": "SSVCTZMADIS REL"}
+{"t": 46.574, "dir": "rx", "line": "SSVCTZMAMLV MUT"}
+{"t": 46.591, "dir": "rx", "line": "SSVCTZMALIM 76"}
+{"t": 46.61, "dir": "rx", "line": "SSVCTZMAPON LAS"}
+{"t": 46.678, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 46.678, "dir": "tx", "line": "SSSMG ?"}
+{"t": 46.763, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 46.774, "dir": "rx", "line": "SSSMG PUR"}
+{"t": 46.857, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 46.886, "dir": "tx", "line": "MNZST ?"}
+{"t": 46.942, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 47.022, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 47.097, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 47.175, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 47.253, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 47.333, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 47.401, "dir": "tx", "line": "SSQSNZMA ?"}
+{"t": 47.409, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 47.478, "dir": "rx", "line": "SSQSNZMAQS1 Quick Select 1  "}
+{"t": 47.495, "dir": "rx", "line": "SSQSNZMAQS2 Quick Select 2  "}
+{"t": 47.512, "dir": "rx", "line": "SSQSNZMAQS3 Quick Select 3  "}
+{"t": 47.537, "dir": "rx", "line": "SSQSNZMAQS4 Quick Select 4  "}
+{"t": 47.565, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 47.585, "dir": "rx", "line": "SSQSNZMA END"}
+{"t": 47.601, "dir": "tx", "line": "SSHOSALS ?"}
+{"t": 47.67, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 47.748, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 47.823, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 47.903, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 47.979, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 48.053, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 48.131, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 48.134, "dir": "tx", "line": "PSDIRAC ?"}
+{"t": 48.222, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 48.293, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 48.371, "dir": "rx", "line": "OPSML END"}
+{"t": 48.585, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 48.652, "dir": "tx", "line": "SSINFAISSIG ?"}
+{"t": 48.7, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 48.761, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 48.829, "dir": "tx", "line": "SSINFAISFSV ?"}
+{"t": 48.905, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 48.955, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 49.033, "dir": "rx", "line": "SSINFAISFSV NON"}
+{"t": 49.067, "dir": "tx", "line": "SSINFAISFOR ?"}
+{"t": 49.109, "dir": "rx", "line": "SSINFAISFOR  / /.0"}
+{"t": 49.235, "dir": "tx", "line": "SYSDA ?"}
+{"t": 49.288, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 49.4, "dir": "tx", "line": "SYSMI ?"}
+{"t": 49.493, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 49.571, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 49.601, "dir": "tx", "line": "SSSWM ?"}
+{"t": 49.67, "dir": "rx", "line": "SSSWM LFE"}
+{"t": 49.803, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 49.803, "dir": "tx", "line": "SSLFL ?"}
+{"t": 49.838, "dir": "rx", "line": "SSLFL 150"}
+{"t": 49.901, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 49.983, "dir": "tx", "line": "SSTTR ?"}
+{"t": 49.992, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 50.075, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 50.161, "dir": "rx", "line": "OPSML END"}
+{"t": 50.188, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 50.268, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 50.343, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 50.422, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 50.5, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 50.578, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 50.655, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 50.735, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 50.812, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 50.889, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 50.967, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 51.045, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 51.124, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 51.191, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 51.219, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 51.3, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 51.376, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 51.454, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 51.531, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 51.611, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 51.687, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 51.765, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 51.838, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 51.917, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 52.002, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 52.073, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 52.152, "dir": "rx", "line": "OPSML END"}
+{"t": 52.424, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 53.712, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 53.789, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 53.814, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 53.89, "dir": "rx", "line": "OPSTS 0000000000000020000000000220"}
+{"t": 54.499, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 54.55, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 54.639, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 54.709, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}
+{"t": 55.575, "dir": "rx", "line": "OPSMLALL MOV010Stereo"}
+{"t": 55.652, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 55.738, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 55.819, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 55.901, "dir": "rx", "line": "OPSML END"}
+{"t": 55.93, "dir": "rx", "line": "OPSMLALL MOV020Dolby Audio - Dolby Surround"}
+{"t": 56.008, "dir": "rx", "line": "OPSMLALL MOV030DTS Neural:X"}
+{"t": 56.085, "dir": "rx", "line": "OPSMLALL MOV040Multi Ch Stereo"}
+{"t": 56.164, "dir": "rx", "line": "OPSMLALL MOV050Mono Movie"}
+{"t": 56.241, "dir": "rx", "line": "OPSMLALL MOV060Virtual"}
+{"t": 56.319, "dir": "rx", "line": "OPSMLALL MUS070Stereo"}
+{"t": 56.398, "dir": "rx", "line": "OPSMLALL MUS080Dolby Audio - Dolby Surround"}
+{"t": 56.475, "dir": "rx", "line": "OPSMLALL MUS090DTS Neural:X"}
+{"t": 56.553, "dir": "rx", "line": "OPSMLALL MUS100Multi Ch Stereo"}
+{"t": 56.631, "dir": "rx", "line": "OPSMLALL MUS110Rock Arena"}
+{"t": 56.71, "dir": "rx", "line": "OPSMLALL MUS120Jazz Club"}
+{"t": 56.788, "dir": "rx", "line": "OPSMLALL MUS130Matrix"}
+{"t": 56.867, "dir": "rx", "line": "OPSMLALL MUS140Virtual"}
+{"t": 56.945, "dir": "rx", "line": "OPSMLALL GAM150Stereo"}
+{"t": 57.023, "dir": "rx", "line": "OPSMLALL GAM160Dolby Audio - Dolby Surround"}
+{"t": 57.103, "dir": "rx", "line": "OPSMLALL GAM170DTS Neural:X"}
+{"t": 57.178, "dir": "rx", "line": "OPSMLALL GAM180Multi Ch Stereo"}
+{"t": 57.255, "dir": "rx", "line": "OPSMLALL GAM190Video Game"}
+{"t": 57.333, "dir": "rx", "line": "OPSMLALL GAM200Virtual"}
+{"t": 57.412, "dir": "rx", "line": "OPSMLALL PUR211Direct"}
+{"t": 57.489, "dir": "rx", "line": "OPSMLALL PUR220Pure Direct"}
+{"t": 57.563, "dir": "rx", "line": "OPSMLALL END"}
+{"t": 57.642, "dir": "rx", "line": "OPSML 011Direct"}
+{"t": 57.726, "dir": "rx", "line": "OPSML 020Pure Direct"}
+{"t": 57.798, "dir": "rx", "line": "OPSML 030Auto"}
+{"t": 57.877, "dir": "rx", "line": "OPSML END"}
+{"t": 58.152, "dir": "rx", "line": "SYSMI DTS Neural:X"}
+{"t": 60.199, "dir": "rx", "line": "SSINFAISSIG 12"}
+{"t": 60.316, "dir": "rx", "line": "OPINFINS 11111111111111111111"}
+{"t": 60.331, "dir": "rx", "line": "SYSDA Unknown              "}
+{"t": 60.41, "dir": "rx", "line": "OPINFASP 11111111000000000000000110011000"}

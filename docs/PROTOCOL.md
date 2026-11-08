@@ -4,6 +4,7 @@ Target unit: Denon AVR-X3700H (firmware 3.139.173, AIOS 4.025, receiver type `av
 
 | Tag | Meaning |
 | --- | --- |
+| `[CAP]` | Recorded from a test AVR-X3700H by the capture script; fixtures in `tests/fixtures/x3700h/` (section 6). |
 | `[S21]` | Denon FY21 AVR protocol V02 (`docs/specs/denon-fy21-protocol.xlsx`). Model columns: X6700H, X4700H, X3700H, X2700H, S960H. **Primary source for the X3700H.** |
 | `[S23 n/15]` | Denon FY23 (CY2022) AVR protocol V02, page n of 15 (`docs/specs/denon-fy23-protocol.pdf`). Model columns: A1H, X4800H, X3800H, X2800H, S970H. |
 | `[S17]` | Denon FY17 AVR protocol (`docs/specs/denon-fy17-protocol.pdf`), models X8500H … S730H. |
@@ -337,7 +338,7 @@ Recommended order (fast core state first, introspection next, then the long tail
 8. **Video:** `VSMONI ?`, `VSASP ?`, `VSSCH ?`, `VSVPM ?`, `VSAUDIO ?`, `PV?`, `PVCN ?`, `PVBR ?`, `PVST ?`, `PVDNR ?`, `PVENH ?`
 9. **System:** `DIM ?`, `ECO?`, `SLP?`, `STBY?`, `TR?`, `BTTX ?`, `SSVCTZMA ?`, `MNZST?`, `MNMEN?`
 
-Re-run the dependent subsets on these triggers: `SPPR` change → full sync (steps 5–7) \[LIVE-A\]; `MS`/`SI` change → steps 4–5 and `OPSML ?` \[CUS profile refresh\]; `OPSMLALL … END` push → `OPSML ?` \[LIVE-A; CUS device.py\]; `SSINFAI*` change → `OPSMLALL ?`, `OPSML ?`. Expect silence for queries not applicable in the current state (e.g. `PSDIL ?`, `MNZST ?` with space, `PSFRONT?` without Front B, `SSHOSALS ?` without video) \[LIVE-A, CUS profile docs\].
+Re-run the dependent subsets on these triggers: `SPPR` change → full sync (steps 5–7) \[LIVE-A\]; `SI` change → steps 4–8, because lip sync, Audio Restorer, picture mode, Center Spread and the sound mode group are stored per input \[CAP\]; `MS` change → steps 4–5 and `OPSML ?` \[CUS profile refresh\]; `OPSMLALL … END` push → `OPSML ?` \[LIVE-A; CUS device.py\]; `SSINFAI*` change → `OPSMLALL ?`, `OPSML ?`. Expect silence for queries not applicable in the current state (e.g. `PSDIL ?`, `MNZST ?` with space, `PSFRONT?` without Front B, `SSHOSALS ?` without video) \[LIVE-A, CUS profile docs\].
 
 ---
 
@@ -352,3 +353,81 @@ Re-run the dependent subsets on these triggers: `SPPR` change → full sync (ste
 - Some query forms need a space before `?` (`PSxxx ?`, `VSxxx ?`, `DIM ?`, `MSQUICK ?`, `SSxxx ?`, `PSMULTEQ: ?`, `PSCINEMA EQ. ?`) and some must not have one (`PW?`, `ZM?`, `MV?`, `MU?`, `SI?`, `SV?`, `SD?`, `MS?`, `ECO?`, `SLP?`, `STBY?`, `TR?`, `PV?`, `CV?`, `Z2?`, `Z2MU?`, `MNMEN?`, `MNZST?`, `PSFRONT?`) \[S23 tables\].
 - Events for other zones arrive on the same socket; the lib tags DIM, HD, NS\*, MN, PW, RM, SY, TF, TM, TP, TR, UG as all-zone \[LIB const.py `ALL_ZONE_TELNET_EVENTS`\].
 - Lines < 3 chars are ignored by the lib \[LIB api.py\].
+
+---
+
+## 6. Live captures on the AVR-X3700H
+
+On 2026-11-07, `tools/capture/capture.py` sent all 151 known queries in eight states. It sent queries only and changed no settings. The redacted recordings are in `tests/fixtures/x3700h/`, and `docs/protocol/x3700h-queries.csv` lists each query's result. Facts in this section carry the tag `[CAP]`.
+
+| State | Answered | What was playing |
+| --- | --- | --- |
+| `atmos` | 94 | Dolby Atmos (TrueHD), preset 1 |
+| `dtsx` | 96 | DTS:X, preset 1 |
+| `pcm-stereo` | 95 | PCM 2.0 in Direct |
+| `pcm-multich` | 95 | PCM 5.1 at 44.1 kHz, preset 1 |
+| `preset2-pcm-multich` | 95 | The same source on preset 2 |
+| `heos-spotify` | 96 | Spotify Connect, input `NET` |
+| `zone2-on` | 96 | Zone 2 on, preset 1, Neural:X upmix |
+| `standby` | 95 | Main zone and Zone 2 in standby |
+
+98 queries were answered in at least one state. Most of the other 53 are for hardware this model lacks: Zone 3 and 4, Auro-3D, Dirac, DAB and HD Radio, and Marantz-only features.
+
+### Disagreements with Denon's FY21 sheet
+
+| Query | FY21 says | Receiver did |
+| --- | --- | --- |
+| `PSCES ?` | Not on the X3700H | Answered in every state |
+| `PSRSZ ?` | On the X3700H | Never answered; likely only in DSP modes such as Rock Arena, which weren't captured |
+
+### Standby
+
+The receiver answers 95 queries in standby, the same as when playing. A full resync works with the receiver off, so settings never need to go unavailable overnight. With no signal, `SSINFAISFSV` reads `NON`, `SYSDA` reads `Unknown` and `SSINFAISFOR` reads ` / /.0`; treat these as unknown.
+
+### Unsolicited traffic
+
+While a source plays, the receiver re-sends the whole `OPSMLALL` and `OPSML` list about every 4.5 seconds, 12 to 15 times a minute, along with repeated `SYSDA`, `SYSMI`, `SSINFAISSIG` and `OPINF` lines. It keeps doing so in standby. A minute of capture is about 1,000 lines. The library must compare each list with the last one and update state only when something changed.
+
+### Undocumented lines
+
+| Line | Example | Meaning |
+| --- | --- | --- |
+| `OPINFASP` | `22222222000000000000000220022000` (32 digits) | One digit per speaker position. Hypothesis: 2 = playing, 1 = installed but silent, 0 = not installed. Stereo shows two 2s, PCM 5.1 six, Atmos and upmixed stereo eight plus four heights. Which position is which isn't confirmed |
+| `OPINFINS` | `22222211111111111111` (20 digits) | Input channels, same digit scheme: two 2s for stereo, six for 5.1 |
+| `OPSTS` | `0000000000000020000000000220` (28 digits) | Unknown; seen in standby |
+
+### Query forms that matter
+
+- `SSHOS ?` returns the whole lip sync and HDMI group (`SSHOSCONARC`, `SSHOSPAS` and more); `SSHOSALS ?` alone is silent.
+- `MNZST?` answers; `MNZST ?` with a space doesn't.
+- `PVSTM` (picture mode Streaming) starts with `PVST` (saturation). Longest-prefix matching alone gets this wrong: treat `PVST` as saturation only when a space and digits follow.
+
+### Sound modes by input
+
+The third digit of each `OPSML` entry is the selected flag (`021` = entry 02, selected). `MS?` reports a status string that often differs from anything that can be sent (see the sound mode table in `docs/SPEC.md`).
+
+| Input | `MS?` reported | Modes offered (`OPSML`) |
+| --- | --- | --- |
+| Dolby Atmos (TrueHD) | `DOLBY ATMOS` | Stereo, Dolby Audio - Dolby TrueHD, Dolby Atmos/DSur, Dolby Audio - TrueHD + Neural:X, Multi Ch Stereo, Mono Movie, Virtual |
+| DTS:X | `DTS:X MSTR` | Stereo, DTS:X MSTR, Multi Ch Stereo, Mono Movie, Virtual |
+| PCM 2.0, Pure group | `DIRECT` | Direct, Pure Direct, Auto |
+| PCM 5.1 | `MULTI CH IN` | Stereo, Multi Ch In, Multi In + DSur, Multi In + Neural:X, Multi Ch Stereo, Mono Movie, Virtual |
+| Network stereo, Music group | `DOLBY AUDIO-DSUR`, later `NEURAL:X` | Stereo, Dolby Audio - Dolby Surround, DTS Neural:X, Multi Ch Stereo, Rock Arena, Jazz Club, Matrix, Virtual |
+
+`OPSMLALL` gives every group at once: 22 entries for PCM 2.0 and 25 for PCM 5.1, across Movie, Music, Game and Pure. Upmixer names change with the input channel count, so the sound mode select must use the receiver's list for the current input.
+
+### Settings that follow the input or the preset
+
+- **Per input:** lip sync (`PSDELAY` read 44, 24, 52 and 0 ms on four inputs), Audio Restorer (Low on `NET`), picture mode (Streaming on `NET`), Center Spread and the sound mode group.
+- **Per preset:** subwoofer count (`SSSPCSWF 2SP` on preset 1, `1SP` on preset 2), every channel level, distance and crossover, crossover mode (`SSCFR ALL` or `IDV`), subwoofer mode and LFE low-pass. With one subwoofer, `PSSWL2` and `CVSW2` aren't reported at all.
+- **Level adjust is calibration:** in both presets `PSCLV` equals `SSLEVC`, `PSSWL` equals `SSLEVSW` and `PSSWL2` equals `SSLEVSW2`.
+- **Not settled:** MultEQ read Audyssey on Media Player and 8K and Off on CBL/SAT, and Dynamic EQ also varied. They may be stored per input as well as per preset. Test before relying on either.
+- **Direct mode:** `PSBAS ?` went silent in Direct, consistent with tone control being bypassed.
+
+### Network sources
+
+With Spotify Connect playing on input `NET`, no `NS` or `NSE` line arrived in 80 seconds. Now-playing on this model needs the HEOS CLI (`docs/protocol/HEOS.md`).
+
+### Zone 2
+
+Zone 2 queries answer whether the zone is on or off, so its state can be read at any time.

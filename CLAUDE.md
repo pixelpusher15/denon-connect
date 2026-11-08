@@ -29,7 +29,7 @@ Home Assistant integration for Denon AV receivers over the IP control protocol. 
 
 ## Working with the real receiver
 
-- The capture script sends queries only.
+- The capture script (`tools/capture/capture.py`) sends queries only and refuses any line that doesn't end in `?`. Raw captures go to `local/captures/`, which is gitignored. Turn them into fixtures with `tools/capture/make_fixtures.py`, which redacts and fails if anything sensitive is left.
 - Any test that changes a setting must read the value first and restore it afterwards.
 - Don't change a setting on a real receiver during someone's viewing session: ask first.
 - Confirm the receiver's IP with the maintainer. Don't scan the network.
