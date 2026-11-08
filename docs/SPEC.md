@@ -47,6 +47,7 @@ State flows one way: receiver lines become typed events, the state model updates
 - A full resync routine (the ordered list of queries in the protocol section), run on connect and after anything that changes many values at once, such as a speaker preset switch.
 - Command helpers that return only after the matching echo arrives, or raise a timeout error the integration turns into a clear message.
 - Model capability detection, from the HTTP device info or the receiver's own lists, so features are offered only where they exist.
+- An optional HEOS CLI client on port 1255 for now-playing and transport on network sources (`docs/protocol/HEOS.md`). It finds the receiver's HEOS player by serial number, uses its own connection, and never signs in, groups or reboots. If HEOS is unreachable, everything else keeps working and the now-playing fields stay empty.
 
 **Integration responsibilities**
 
@@ -188,7 +189,7 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 1. **Library core:** connection, parser, state model, resync, recorded fixtures from the X3700H. No HA code yet.
 2. **Integration skeleton:** config flow, device, media player, sensors for signal info, diagnostics. Installable through HACS from the GitHub repo.
 3. **Settings:** all selects, numbers and switches from the parity checklist, with availability rules.
-4. **New capabilities:** speaker presets, levels, sound mode mapping, services.
+4. **New capabilities:** speaker presets, levels, sound mode mapping, services, and now-playing for network sources through a small HEOS CLI client. The main media player shows title, artist, album, art, position and duration on HEOS, Spotify Connect, AirPlay and other network sources, with play, pause, stop, next and previous, plus shuffle and repeat where the receiver supports them. Volume and mute stay on telnet. Starts with a read-only check on the test unit (see open questions).
 5. **Zones, discovery and polish:** zones 2/3, SSDP, options flow, translations, README.
 6. **Switch-over:** the test install moved to the new integration, old integrations removed, version 1.0.0 tagged.
 
@@ -201,6 +202,7 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 - [ ] Which command selects each upmixer when the input is Dolby or DTS rather than PCM. The modes offered per input are recorded (`docs/PROTOCOL.md` section 6); the commands that select them still need a test that switches modes and restores the original.
 - [x] `OPINF` and other undocumented queries: probed. `OPINFASP` and `OPINFINS` arrive unprompted and look like per-speaker and per-input-channel maps (`docs/PROTOCOL.md` section 6). Confirm which position is which before building the output channels sensor on them.
 - [ ] Are MultEQ and Dynamic EQ stored per input as well as per speaker preset? The captures point that way.
+- [ ] HEOS check on the test unit, read-only, before milestone 4: does the receiver's serial appear in `player/get_players`, does its player ID survive a reboot, what does `get_now_playing_media` report on a non-network input, and does the album art URL load from Home Assistant?
 - [ ] Graphic EQ and video setup values that only exist on the receiver's HTTPS web config (port 10443): in scope for 1.0, or later?
 - [x] Zones are child devices (`docs/ENTITIES.md`).
 - [ ] Marantz support: claim it in the README only after someone tests a Marantz unit.
