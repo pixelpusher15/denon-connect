@@ -1,0 +1,119 @@
+"""A fake receiver that replays a recorded capture.
+
+It answers each query with the lines the real receiver sent for it in the
+fixture, echoes commands it accepts (and updates later answers to match),
+ignores the commands it's told to ignore, and can drop connections.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+from pathlib import Path
+
+from pydenonconnect.parser import parse
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+def _prefix(query: str) -> str:
+    return query.rstrip("?").rstrip().rstrip(":")
+
+
+def load_replies(state_dir: Path) -> dict[str, list[str]]:
+    """Return each query's reply lines from a capture's session log.
+
+    A line answers a query when it starts with the query's prefix and with no
+    longer prefix of another query, so VSSCH4K answers VSSCH ? only.
+    """
+    path = state_dir / "session.jsonl"
+    entries = [json.loads(line) for line in path.read_text("utf8").splitlines()]
+    prefixes = [_prefix(e["line"]) for e in entries if e["dir"] == "tx"]
+    replies: dict[str, list[str]] = {}
+    sent: list[str] = []
+    for entry in entries:
+        if entry["dir"] == "tx":
+            sent.append(entry["line"])
+            replies[entry["line"]] = []
+            continue
+        if entry["dir"] != "rx":
+            continue
+        # Long lists keep arriving after the next query goes out, so credit a
+        # line to the latest query it answers, not just the latest query.
+        line = entry["line"]
+        for query in reversed(sent):
+            own = _prefix(query)
+            longer = any(len(p) > len(own) and line.startswith(p) for p in prefixes)
+            if line.startswith(own) and not longer:
+                if line not in replies[query]:
+                    replies[query].append(line)
+                break
+    return {query: lines for query, lines in replies.items() if lines}
+
+
+class FakeReceiver:
+    def __init__(self, state: str, model: str = "x3700h") -> None:
+        self.replies = load_replies(FIXTURES / model / state)
+        self.ignored: set[str] = set()
+        self.received: list[str] = []
+        self._server: asyncio.Server | None = None
+        self._writers: list[asyncio.StreamWriter] = []
+        self.port = 0
+
+    async def start(self) -> None:
+        self._server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
+        self.port = self._server.sockets[0].getsockname()[1]
+
+    async def stop(self) -> None:
+        await self.drop()
+        if self._server is not None:
+            self._server.close()
+            await self._server.wait_closed()
+
+    async def drop(self) -> None:
+        """Close every client connection, as the real receiver might."""
+        for writer in self._writers:
+            writer.close()
+            with contextlib.suppress(OSError, ConnectionError):
+                await writer.wait_closed()
+        self._writers.clear()
+
+    def push(self, line: str) -> None:
+        """Send an unsolicited line to every client."""
+        for writer in self._writers:
+            writer.write(line.encode() + b"\r")
+
+    async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self._writers.append(writer)
+        buffer = b""
+        try:
+            while chunk := await reader.read(1024):
+                buffer += chunk
+                *lines, buffer = buffer.split(b"\r")
+                for raw in lines:
+                    self._respond(raw.decode("ascii"), writer)
+                await writer.drain()
+        except (ConnectionError, OSError):
+            pass
+
+    def _respond(self, line: str, writer: asyncio.StreamWriter) -> None:
+        self.received.append(line)
+        if line.endswith("?"):
+            for reply in self.replies.get(line, []):
+                writer.write(reply.encode() + b"\r")
+            return
+        if line in self.ignored:
+            return
+        echo = line
+        writer.write(echo.encode() + b"\r")
+        self._remember(echo)
+
+    def _remember(self, echo: str) -> None:
+        """Make later queries return the new value."""
+        new = parse(echo)
+        for lines in self.replies.values():
+            for index, old in enumerate(lines):
+                previous = parse(old)
+                if (previous.zone, previous.code, previous.key) == (new.zone, new.code, new.key):
+                    lines[index] = echo

@@ -419,7 +419,7 @@ The third digit of each `OPSML` entry is the selected flag (`021` = entry 02, se
 ### Settings that follow the input or the preset
 
 - **Per input:** lip sync (`PSDELAY` read 44, 24, 52 and 0 ms on four inputs), Audio Restorer (Low on `NET`), picture mode (Streaming on `NET`), Center Spread and the sound mode group.
-- **Per preset:** subwoofer count (`SSSPCSWF 2SP` on preset 1, `1SP` on preset 2), every channel level, distance and crossover, crossover mode (`SSCFR ALL` or `IDV`), subwoofer mode and LFE low-pass. With one subwoofer, `PSSWL2` and `CVSW2` aren't reported at all.
+- **Per preset:** subwoofer count (`SSSPCSWF 2SP` on preset 1, `1SP` on preset 2), every channel level, distance and crossover, crossover mode (`SSCFR ALL` or `IDV`), subwoofer mode and LFE low-pass. With one subwoofer, `PSSWL2` and `CVSW2` aren't reported at all, but `SSLEV` still lists `SW2` at 0 dB. Take which channels exist from `SSSPC` and `CV`, never from `SSLEV`.
 - **Level adjust is calibration:** in both presets `PSCLV` equals `SSLEVC`, `PSSWL` equals `SSLEVSW` and `PSSWL2` equals `SSLEVSW2`.
 - **Not settled:** MultEQ read Audyssey on Media Player and 8K and Off on CBL/SAT, and Dynamic EQ also varied. They may be stored per input as well as per preset. Test before relying on either.
 - **Direct mode:** `PSBAS ?` went silent in Direct, consistent with tone control being bypassed.

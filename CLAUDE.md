@@ -20,6 +20,18 @@ Home Assistant integration for Denon AV receivers over the IP control protocol. 
 - `docs/protocol/`: the merged command catalog from every Denon and Marantz document we have, and the HEOS CLI summary. `tools/protocol/` rebuilds it; `parse_sheet.py` needs `openpyxl` and `xlrd`.
 - `docs/specs/`: Denon's source documents. This folder is gitignored and must stay out of git, because some are marked confidential.
 
+## Commands
+
+Set up once with `python -m venv .venv` and `.venv/Scripts/python -m pip install -e .[test]` (on Linux or macOS, `.venv/bin/python`). Then:
+
+```bash
+.venv/Scripts/python -m pytest --cov=pydenonconnect
+.venv/Scripts/python -m ruff check lib tests/lib tools/capture
+.venv/Scripts/python -m mypy
+```
+
+Tests replay the fixtures through `tests/lib/fake_receiver.py`; they never touch a real receiver.
+
 ## Hard rules
 
 - The library has no Home Assistant imports.

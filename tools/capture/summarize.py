@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from capture import answers, prefix_of  # noqa: E402
+from capture import answers, prefix_of
 
 
 def main() -> None:
@@ -35,7 +35,12 @@ def main() -> None:
         for result in results:
             row = rows.setdefault(
                 result["query"],
-                {"query": result["query"], "answered_in": [], "reply_seen_in": [], "example_reply": ""},
+                {
+                    "query": result["query"],
+                    "answered_in": [],
+                    "reply_seen_in": [],
+                    "example_reply": "",
+                },
             )
             if result["answered"] == "True":
                 row["answered_in"].append(state.name)
@@ -58,7 +63,9 @@ def main() -> None:
                 ]
             )
     never = [r["query"] for r in rows.values() if not r["reply_seen_in"]]
-    print(f"{len(rows)} queries over {len(states)} states; {len(never)} never answered: {' '.join(never)}")
+    print(
+        f"{len(rows)} queries over {len(states)} states; {len(never)} never answered: {' '.join(never)}"
+    )
 
 
 if __name__ == "__main__":

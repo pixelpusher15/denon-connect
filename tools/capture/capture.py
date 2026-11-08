@@ -98,7 +98,9 @@ class Capture:
                     self.record("rx", line)
 
 
-async def send_all(host: str, port: int, state: str, spacing: float, wait: float, listen: float) -> Path:
+async def send_all(
+    host: str, port: int, state: str, spacing: float, wait: float, listen: float
+) -> Path:
     path = OUT / f"{datetime.now():%Y%m%d-%H%M%S}-{state}"
     path.mkdir(parents=True, exist_ok=False)
     capture = Capture(path)
@@ -120,7 +122,8 @@ async def send_all(host: str, port: int, state: str, spacing: float, wait: float
         while time.monotonic() < deadline:
             await asyncio.sleep(0.02)
             if any(
-                e["dir"] == "rx" and answers(e["line"], query, prefixes) for e in capture.lines[sent_at:]
+                e["dir"] == "rx" and answers(e["line"], query, prefixes)
+                for e in capture.lines[sent_at:]
             ):
                 break
         await asyncio.sleep(spacing)
@@ -166,21 +169,31 @@ async def send_all(host: str, port: int, state: str, spacing: float, wait: float
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("host", help="receiver IP address")
     parser.add_argument("--state", required=True, help="short label, e.g. atmos, standby, preset2")
     parser.add_argument("--port", type=int, default=23)
-    parser.add_argument("--spacing", type=float, default=0.1, help="seconds between queries (minimum 0.05)")
+    parser.add_argument(
+        "--spacing", type=float, default=0.1, help="seconds between queries (minimum 0.05)"
+    )
     parser.add_argument("--wait", type=float, default=0.4, help="seconds to wait for each reply")
-    parser.add_argument("--listen", type=float, default=10, help="seconds to keep listening at the end")
-    parser.add_argument("--list", action="store_true", help="print the queries and exit without connecting")
+    parser.add_argument(
+        "--listen", type=float, default=10, help="seconds to keep listening at the end"
+    )
+    parser.add_argument(
+        "--list", action="store_true", help="print the queries and exit without connecting"
+    )
     args = parser.parse_args()
     if args.list:
         print("\n".join(load_queries()))
         return
     if not re.fullmatch(r"[a-z0-9-]+", args.state):
         parser.error("--state must be lowercase letters, digits and dashes")
-    asyncio.run(send_all(args.host, args.port, args.state, max(args.spacing, 0.05), args.wait, args.listen))
+    asyncio.run(
+        send_all(args.host, args.port, args.state, max(args.spacing, 0.05), args.wait, args.listen)
+    )
 
 
 if __name__ == "__main__":

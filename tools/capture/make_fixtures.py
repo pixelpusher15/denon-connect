@@ -19,8 +19,23 @@ ROOT = Path(__file__).resolve().parents[2]
 FILES = ("session.jsonl", "queries.csv", "meta.json", "deviceinfo.xml", "aios_device.xml")
 # Denon's own input names. Anything else in an SSFUN line is a user's rename.
 DEFAULT_NAMES = {
-    "AUX", "AUX1", "AUX2", "Blu-ray", "Bluetooth", "CBL/SAT", "CD", "CD (Audio In)", "DVD",
-    "Game", "HEOS Music", "Media Player", "Online Music", "Phono", "TV Audio", "Tuner", "8K",
+    "AUX",
+    "AUX1",
+    "AUX2",
+    "Blu-ray",
+    "Bluetooth",
+    "CBL/SAT",
+    "CD",
+    "CD (Audio In)",
+    "DVD",
+    "Game",
+    "HEOS Music",
+    "Media Player",
+    "Online Music",
+    "Phono",
+    "TV Audio",
+    "Tuner",
+    "8K",
 }
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 MAC = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
@@ -97,7 +112,9 @@ def main() -> None:
             leaks += [f"{path.name}: IPv4 {ip}" for ip in IPV4.findall(text) if ip != "192.0.2.1"]
     if leaks:
         sys.exit("Redaction failed, nothing should be committed:\n" + "\n".join(sorted(set(leaks))))
-    print(f"{len(captures)} captures written to {out_root}; {len(secrets)} sensitive strings replaced, none left")
+    print(
+        f"{len(captures)} captures written to {out_root}; {len(secrets)} sensitive strings replaced, none left"
+    )
 
 
 if __name__ == "__main__":

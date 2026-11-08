@@ -186,7 +186,7 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 
 **Milestones**
 
-1. **Library core:** connection, parser, state model, resync, recorded fixtures from the X3700H. No HA code yet.
+1. **Library core:** connection, parser, state model, resync, recorded fixtures from the X3700H. No HA code yet. Done: `lib/pydenonconnect/`, tested against the eight recorded states with a fake receiver.
 2. **Integration skeleton:** config flow, device, media player, sensors for signal info, diagnostics. Installable through HACS from the GitHub repo.
 3. **Settings:** all selects, numbers and switches from the parity checklist, with availability rules.
 4. **New capabilities:** speaker presets, levels, sound mode mapping, services, and now-playing for network sources through a small HEOS CLI client. The main media player shows title, artist, album, art, position and duration on HEOS, Spotify Connect, AirPlay and other network sources, with play, pause, stop, next and previous, plus shuffle and repeat where the receiver supports them. Volume and mute stay on telnet. Starts with a read-only check on the test unit (see open questions).
