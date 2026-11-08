@@ -59,7 +59,9 @@ class Connection:
             runner.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await runner
+        self.connected.clear()
         await self._close_writer()
+        self._empty_queue()
 
     def send(self, line: str) -> asyncio.Future[None]:
         """Queue a line and return a future that completes once it's written.

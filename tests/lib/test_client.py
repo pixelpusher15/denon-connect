@@ -15,6 +15,11 @@ async def test_connect_runs_a_full_resync(client: Receiver, fake: FakeReceiver) 
     assert all(line.endswith("?") for line in fake.received)
 
 
+async def test_close_disconnects(client: Receiver) -> None:
+    await client.close()
+    assert not client.connected
+
+
 async def test_setter_waits_for_echo(client: Receiver, fake: FakeReceiver) -> None:
     assert await client.set_mute(True) is True
     assert client.state.muted() is True
