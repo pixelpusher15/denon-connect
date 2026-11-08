@@ -1,0 +1,118 @@
+"""The main zone media player against the recorded Atmos state."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from homeassistant.components.media_player import (
+    ATTR_INPUT_SOURCE,
+    ATTR_INPUT_SOURCE_LIST,
+    ATTR_MEDIA_VOLUME_LEVEL,
+    ATTR_MEDIA_VOLUME_MUTED,
+    SERVICE_SELECT_SOURCE,
+)
+from homeassistant.components.media_player import (
+    DOMAIN as MP,
+)
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    SERVICE_TURN_OFF,
+    SERVICE_VOLUME_DOWN,
+    SERVICE_VOLUME_MUTE,
+    SERVICE_VOLUME_SET,
+    SERVICE_VOLUME_UP,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from fake_receiver import FakeReceiver
+
+ENTITY = "media_player.denon_receiver"
+
+
+async def call(hass: HomeAssistant, service: str, **data: object) -> None:
+    await hass.services.async_call(MP, service, {ATTR_ENTITY_ID: ENTITY, **data}, blocking=True)
+
+
+async def test_state_from_recording(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    state = hass.states.get(ENTITY)
+    assert state is not None
+    assert state.state == STATE_ON
+    assert state.attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(26 / 98)
+    assert state.attributes[ATTR_MEDIA_VOLUME_MUTED] is False
+    assert state.attributes[ATTR_INPUT_SOURCE] == "Renamed SAT/CBL"
+    sources = state.attributes[ATTR_INPUT_SOURCE_LIST]
+    assert "HEOS Music" in sources
+    assert "Bluetooth" in sources
+    # CD, Phono and Tuner are hidden on the receiver (SSSOD ... DEL).
+    assert "CD (Audio In)" not in sources
+    assert "Phono" not in sources
+    assert state.attributes["sound_mode_raw"] == "DOLBY ATMOS"
+
+
+async def test_mute(hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver) -> None:
+    await call(hass, SERVICE_VOLUME_MUTE, is_volume_muted=True)
+    assert fake.received[-1] == "MUON"
+    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_MUTED] is True
+
+
+async def test_volume_set_keeps_half_steps(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    await call(hass, SERVICE_VOLUME_SET, volume_level=49.5 / 98)
+    assert fake.received[-1] == "MV495"
+    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(49.5 / 98)
+
+
+async def test_volume_steps(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    await call(hass, SERVICE_VOLUME_UP)
+    assert fake.received[-1] == "MVUP"
+    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(26.5 / 98)
+    await call(hass, SERVICE_VOLUME_DOWN)
+    assert fake.received[-1] == "MVDOWN"
+
+
+async def test_select_source(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    await call(hass, SERVICE_SELECT_SOURCE, source="HEOS Music")
+    assert fake.received[-1] == "SINET"
+    assert hass.states.get(ENTITY).attributes[ATTR_INPUT_SOURCE] == "HEOS Music"
+
+
+async def test_unknown_source(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    with pytest.raises(ServiceValidationError):
+        await call(hass, SERVICE_SELECT_SOURCE, source="Laserdisc")
+
+
+async def test_turn_off(hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver) -> None:
+    await call(hass, SERVICE_TURN_OFF)
+    assert fake.received[-1] == "ZMOFF"
+    assert hass.states.get(ENTITY).state == STATE_OFF
+
+
+async def test_ignored_command_raises(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    fake.ignored.add("MUON")
+    with pytest.raises(HomeAssistantError, match="didn't confirm"):
+        await call(hass, SERVICE_VOLUME_MUTE, is_volume_muted=True)
+
+
+async def test_unavailable_only_while_disconnected(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    await fake.drop()
+    await asyncio.sleep(0.2)
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).state == STATE_UNAVAILABLE
+    await asyncio.wait_for(entry.runtime_data.receiver.synced.wait(), timeout=10)
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).state == STATE_ON

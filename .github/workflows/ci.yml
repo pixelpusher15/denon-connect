@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  library:
+    name: Library (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[test]"
+      - run: python -m ruff check lib tests tools/capture tools/vendor_lib.py custom_components
+      - run: python -m ruff format --check lib tests tools/capture tools/vendor_lib.py custom_components
+      - run: python -m mypy
+      - run: python -m pytest tests/lib --cov=pydenonconnect --cov-fail-under=95
+
+  integration:
+    name: Integration (current Home Assistant)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install pytest-homeassistant-custom-component pytest-cov
+      - run: python -m pip show homeassistant | head -2
+      - run: >-
+          python -m pytest tests/integration
+          --cov=custom_components/denon_connect --cov-report=term-missing --cov-fail-under=95
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          # Brand images and repository topics come with the public release.
+          ignore: brands topics

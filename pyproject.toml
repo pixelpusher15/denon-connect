@@ -21,7 +21,9 @@ where = ["lib"]
 pydenonconnect = ["py.typed"]
 
 [tool.pytest.ini_options]
-pythonpath = ["lib", "tests/lib"]
+# tests/integration needs Home Assistant's test tools, which only run on Linux
+# and macOS; CI runs it. Run it locally with: pytest tests/integration
+pythonpath = [".", "lib", "tests/lib"]
 testpaths = ["tests/lib"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
@@ -41,7 +43,11 @@ ignore = ["ASYNC109"]
 "tools/**" = ["E501", "ASYNC210"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["pydenonconnect", "fake_receiver"]
+known-first-party = ["pydenonconnect", "fake_receiver", "custom_components", "conftest"]
+
+[tool.coverage.run]
+# The integration's copy of the library is measured by the library job.
+omit = ["*/denon_connect/pydenonconnect/*"]
 
 [tool.mypy]
 python_version = "3.13"

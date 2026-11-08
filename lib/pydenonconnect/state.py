@@ -87,6 +87,15 @@ class State:
         """Return a copy of a keyed code's values."""
         return dict(self._maps.get((zone, code), {}))
 
+    def snapshot(self) -> dict[str, object]:
+        """Return everything known, as plain data for diagnostics."""
+        zones: dict[str, dict[str, object]] = {}
+        for (zone, code), value in sorted(self._scalars.items()):
+            zones.setdefault(zone.value, {})[code] = value
+        for (zone, code), values in sorted(self._maps.items()):
+            zones.setdefault(zone.value, {})[code] = dict(sorted(values.items()))
+        return {"zones": zones, "unknown_lines": list(self.unknown_lines)}
+
     # Convenience accessors for the values most callers need.
 
     def power(self, zone: Zone = Zone.MAIN) -> bool | None:

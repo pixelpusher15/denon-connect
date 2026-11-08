@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a receiver",
+        "description": "Enter the address of a Denon or Marantz AV receiver. Its Network Control setting must be Always On.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "The receiver's IP address or host name."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach the receiver. Check the address, and that Network Control is set to Always On.",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This receiver is already set up.",
+      "no_unique_id": "The receiver reported neither a MAC address nor a serial number, so it can't be told apart from others."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "decoder": {
+        "name": "Decoder"
+      },
+      "mode_info": {
+        "name": "Mode info"
+      },
+      "sample_rate": {
+        "name": "Sample rate"
+      },
+      "audio_format": {
+        "name": "Audio format"
+      },
+      "sound_mode": {
+        "name": "Sound mode"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Couldn't connect to the receiver at {host}."
+    },
+    "not_confirmed": {
+      "message": "The receiver didn't confirm {command}. It ignores commands that don't apply in its current state."
+    },
+    "not_connected": {
+      "message": "The receiver isn't connected."
+    },
+    "unknown_source": {
+      "message": "{source} isn't one of this receiver's sources."
+    }
+  }
+}

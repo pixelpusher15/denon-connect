@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from pydenonconnect.parser import parse
+from pydenonconnect.protocol import db_to_volume, volume_to_db
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -105,9 +106,15 @@ class FakeReceiver:
             return
         if line in self.ignored:
             return
-        echo = line
+        echo = self._step_volume(line) if line in ("MVUP", "MVDOWN") else line
         writer.write(echo.encode() + b"\r")
         self._remember(echo)
+
+    def _step_volume(self, line: str) -> str:
+        """Answer MVUP and MVDOWN the way the receiver does: with the new volume."""
+        current = next(iter(self.replies.get("MV?", ["MV50"])))
+        db = volume_to_db(parse(current).value) + (0.5 if line == "MVUP" else -0.5)
+        return f"MV{db_to_volume(db)}"
 
     def _remember(self, echo: str) -> None:
         """Make later queries return the new value."""

@@ -1,0 +1,21 @@
+{
+  "entity": {
+    "sensor": {
+      "decoder": {
+        "default": "mdi:surround-sound"
+      },
+      "mode_info": {
+        "default": "mdi:information-outline"
+      },
+      "sample_rate": {
+        "default": "mdi:sine-wave"
+      },
+      "audio_format": {
+        "default": "mdi:speaker-multiple"
+      },
+      "sound_mode": {
+        "default": "mdi:surround-sound"
+      }
+    }
+  }
+}

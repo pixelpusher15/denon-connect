@@ -1,0 +1,31 @@
+"""Diagnostics: full parsed state, device info and unknown lines, with identity redacted."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any
+
+from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant
+
+from . import DenonConfigEntry
+
+TO_REDACT = {CONF_HOST, "mac", "serial", "friendly_name", "unique_id"}
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: DenonConfigEntry
+) -> dict[str, Any]:
+    data = entry.runtime_data
+    info = asdict(data.info)
+    info["capabilities"] = sorted(info["capabilities"])
+    return async_redact_data(
+        {
+            "entry": dict(entry.data),
+            "device": info,
+            "connected": data.receiver.connected,
+            "state": data.receiver.state.snapshot(),
+        },
+        TO_REDACT,
+    )
