@@ -19,11 +19,12 @@ from fake_receiver import FakeReceiver
 
 async def test_setup_and_unload(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.receiver.connected
+    receiver = entry.runtime_data.receiver  # Home Assistant clears runtime_data on unload.
+    assert receiver.connected
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
-    assert not entry.runtime_data.receiver.connected
+    assert not receiver.connected
 
 
 async def test_one_device_with_identity(
