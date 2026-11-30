@@ -100,6 +100,18 @@ def parse_device_info(deviceinfo: bytes | None, upnp: bytes | None) -> DeviceInf
     )
 
 
+async def read_to_end(reader: asyncio.StreamReader) -> bytes:
+    """Read until the server closes, up to MAX_RESPONSE bytes.
+
+    The receiver sends the headers and body in separate packets, so a single
+    read can return the headers alone.
+    """
+    response = b""
+    while chunk := await reader.read(MAX_RESPONSE - len(response)):
+        response += chunk
+    return response
+
+
 async def http_get(host: str, port: int, path: str, timeout: float) -> bytes:
     """Fetch a small file with HTTP/1.0. Raises DeviceInfoError on any failure."""
     try:
@@ -110,7 +122,7 @@ async def http_get(host: str, port: int, path: str, timeout: float) -> bytes:
         request = f"GET {path} HTTP/1.0\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n"
         writer.write(request.encode("ascii"))
         await writer.drain()
-        response = await asyncio.wait_for(reader.read(MAX_RESPONSE), timeout)
+        response = await asyncio.wait_for(read_to_end(reader), timeout)
     except (OSError, TimeoutError) as error:
         raise DeviceInfoError(f"no response from {host}:{port}: {error}") from error
     finally:

@@ -50,7 +50,11 @@ async def serve(files: dict[str, bytes]) -> asyncio.Server:
         request = await reader.readuntil(b"\r\n\r\n")
         path = request.split()[1].decode()
         if path in files:
-            writer.write(b"HTTP/1.0 200 OK\r\n\r\n" + files[path])
+            # The receiver sends the headers and body in separate packets.
+            writer.write(b"HTTP/1.0 200 OK\r\n\r\n")
+            await writer.drain()
+            await asyncio.sleep(0.05)
+            writer.write(files[path])
         else:
             writer.write(b"HTTP/1.0 404 Not Found\r\n\r\n")
         await writer.drain()

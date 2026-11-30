@@ -57,7 +57,8 @@ class DenonConnectConfigFlow(ConfigFlow, domain=DOMAIN):
             host = user_input[CONF_HOST].strip()
             try:
                 info = await validate(host)
-            except CannotConnectError:
+            except CannotConnectError as error:
+                _LOGGER.warning("cannot connect to %s: %s", host, error.__cause__)
                 errors["base"] = "cannot_connect"
             except Exception:
                 _LOGGER.exception("unexpected error checking %s", host)
