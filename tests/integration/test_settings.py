@@ -58,10 +58,10 @@ async def test_values_from_recording(hass: HomeAssistant, entry: MockConfigEntry
     assert hass.states.get(f"switch.{PREFIX}_cinema_eq").state == STATE_OFF
     assert hass.states.get(f"select.{PREFIX}_multeq").state == "off"
     delay = hass.states.get(f"number.{PREFIX}_audio_delay")
-    # Duration numbers go through Home Assistant's unit converter, so the state is a float.
+    # Home Assistant writes number states as floats, so "44.0" rather than "44".
     assert float(delay.state) == 44
     assert delay.attributes[ATTR_UNIT_OF_MEASUREMENT] == "ms"
-    assert hass.states.get(f"number.{PREFIX}_lfe").state == "0"
+    assert float(hass.states.get(f"number.{PREFIX}_lfe").state) == 0
 
 
 async def test_quick_select_uses_receiver_names(
