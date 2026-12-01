@@ -117,3 +117,17 @@ async def test_speaker_preset_switch_resyncs() -> None:
     finally:
         await receiver.close()
         await fake.stop()
+
+
+async def test_setters_skip_values_already_set(client: Receiver, fake: FakeReceiver) -> None:
+    # The receiver doesn't echo a value it already has, so sending one would
+    # time out (docs/PROTOCOL.md section 1.1).
+    sent = len(fake.received)
+    state = client.state
+    assert await client.set_power(state.power() is True) is (state.power() is True)
+    assert await client.set_mute(state.muted() is True) is (state.muted() is True)
+    assert await client.set_volume_db(-54.0) == -54.0
+    source = state.source()
+    assert source is not None
+    assert await client.set_source(source) == source
+    assert len(fake.received) == sent

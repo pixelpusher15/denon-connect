@@ -8,6 +8,7 @@ from pydenonconnect import (
     NumberSetting,
     Receiver,
     SelectSetting,
+    Setting,
     SettingBlockedError,
     State,
     SwitchSetting,
@@ -15,16 +16,27 @@ from pydenonconnect import (
     parse,
 )
 from pydenonconnect.settings import (
-    AUDYSSEY_CALIBRATION,
+    CHANNEL_NOT_PLAYING,
+    CINEMA_EQ_MODE,
+    DELAY_TIME_MODE,
     DIRECT_MODE,
     DYNAMIC_EQ_ON,
+    EFFECT_LEVEL_MODE,
+    HDMI_AUDIO_TV,
     LEVEL,
+    LFC_OFF,
     LFE,
+    MULTEQ_OFF,
+    MULTEQ_ON,
+    NEEDS_DOLBY_SIGNAL,
     NOT_DOLBY_SURROUND,
     NOT_DTS_X,
+    PICTURE_MODE_NOT_CUSTOM,
     REPORT_ONLY,
     SLEEP,
+    SPEAKER_VIRTUALIZER_MODE,
     TONE_CONTROL_OFF,
+    VIDEO_MODE_BYPASS,
     channel_level,
     digits,
     setting_for_key,
@@ -146,6 +158,19 @@ def test_select_rejects_report_only_and_unknown_options() -> None:
         ("bass", ("PSBAS 50", "PSTONE CTRL ON", "MSPURE DIRECT"), DIRECT_MODE),
         ("graphic_eq", ("PSGEQ OFF", "MSDIRECT"), DIRECT_MODE),
         ("audio_delay", ("PSDELAY 044", "MSDIRECT"), DIRECT_MODE),
+        # From the X3700H owner's manual (docs/PROTOCOL.md section 7).
+        ("dynamic_eq", ("PSDYNEQ OFF", "PSMULTEQ:OFF"), MULTEQ_OFF),
+        ("dynamic_volume", ("PSDYNVOL OFF", "PSMULTEQ:OFF"), MULTEQ_OFF),
+        ("containment_amount", ("PSCNTAMT 04", "PSMULTEQ:AUDYSSEY", "PSLFC OFF"), LFC_OFF),
+        ("graphic_eq", ("PSGEQ OFF", "PSMULTEQ:AUDYSSEY"), MULTEQ_ON),
+        ("tone_control", ("PSTONE CTRL OFF", "PSDYNEQ OFF", "VSAUDIO TV"), HDMI_AUDIO_TV),
+        ("cinema_eq", ("PSCINEMA EQ.OFF", "MSSTEREO"), CINEMA_EQ_MODE),
+        ("effect_level", ("PSEFF 10", "MSSTEREO"), EFFECT_LEVEL_MODE),
+        ("delay_time", ("PSDEL 030", "MSSTEREO"), DELAY_TIME_MODE),
+        ("speaker_virtualizer", ("PSSPV ON", "MSSTEREO"), SPEAKER_VIRTUALIZER_MODE),
+        ("brightness", ("PVBR 050", "PVOFF"), PICTURE_MODE_NOT_CUSTOM),
+        ("picture_mode", ("PVOFF", "VSVPMBYP"), VIDEO_MODE_BYPASS),
+        ("all_zone_stereo", ("MNZST OFF", "VSAUDIO TV"), HDMI_AUDIO_TV),
     ],
 )
 def test_state_rules_block(key: str, lines: tuple[str, ...], reason: str) -> None:
@@ -165,12 +190,25 @@ def test_state_rules_block(key: str, lines: tuple[str, ...], reason: str) -> Non
         ("dts_neural_x", ("PSNEURAL ON",)),
         ("audio_delay", ("PSDELAY 044", "MSSTEREO")),
         ("subwoofer_output", ("PSSWR ON", "MSDOLBY ATMOS")),
+        ("graphic_eq", ("PSGEQ OFF", "PSMULTEQ:OFF")),
+        ("effect_level", ("PSEFF 10", "MSROCK ARENA")),
+        ("delay_time", ("PSDEL 030", "MSMATRIX")),
+        ("speaker_virtualizer", ("PSSPV ON", "MSDOLBY ATMOS")),
+        ("speaker_virtualizer", ("PSSPV ON", "MSDOLBY AUDIO-DSUR")),
+        ("brightness", ("PVBR 050", "PVCTM", "VSVPMAUTO")),
     ],
 )
 def test_state_rules_allow(key: str, lines: tuple[str, ...]) -> None:
     state = state_of(*lines)
     setting = next(s for s in available_settings(state) if s.key == key)
     assert setting.blocked(state) is None
+
+
+def test_trim_needs_a_playing_speaker() -> None:
+    state = state_of("CVFL 50", "CVFR 50", "CVEND")
+    assert channel_level("C").blocked(state) == CHANNEL_NOT_PLAYING
+    assert channel_level("FL").blocked(state) is None
+    assert channel_level("FL").blocked(state_of("CVFL 50", "CVEND", "VSAUDIO TV")) == HDMI_AUDIO_TV
 
 
 async def test_set_switch(client: Receiver, fake: FakeReceiver) -> None:
@@ -245,19 +283,20 @@ async def test_set_blocked_by_state_sends_nothing(client: Receiver, fake: FakeRe
 
 
 async def test_ignored_setting_says_why(client: Receiver, fake: FakeReceiver) -> None:
-    fake.ignored.add("PSDYNEQ OFF")
+    # Loudness management needs a Dolby signal, which the library can't see.
+    fake.ignored.add("PSLOM ON")
     with pytest.raises(SettingBlockedError) as blocked:
-        await client.set_setting(settings(client)["dynamic_eq"], False)  # type: ignore[arg-type]
-    assert blocked.value.reason == AUDYSSEY_CALIBRATION
-    assert blocked.value.command == "PSDYNEQ OFF"
+        await client.set_setting(settings(client)["loudness_management"], True)  # type: ignore[arg-type]
+    assert blocked.value.reason == NEEDS_DOLBY_SIGNAL
+    assert blocked.value.command == "PSLOM ON"
 
 
 async def test_ignored_setting_without_a_known_reason_times_out(
     client: Receiver, fake: FakeReceiver
 ) -> None:
-    fake.ignored.add("PSLOM ON")
+    fake.ignored.add("DIM DIM")
     with pytest.raises(TimeoutError):
-        await client.set_setting(settings(client)["loudness_management"], True)  # type: ignore[arg-type]
+        await client.set_setting(settings(client)["dimmer"], "dim")  # type: ignore[arg-type]
 
 
 async def test_wrong_value_type_raises(client: Receiver) -> None:
@@ -267,8 +306,35 @@ async def test_wrong_value_type_raises(client: Receiver) -> None:
 
 def test_setting_for_key() -> None:
     assert setting_for_key("dimmer") is not None
-    assert setting_for_key("channel_level_sw2") == channel_level("SW2")
+    trim = setting_for_key("channel_level_sw2")
+    assert trim is not None and (trim.key, trim.map_key) == ("channel_level_sw2", "SW2")
     trigger_1 = setting_for_key("trigger_1")
     assert trigger_1 is not None and trigger_1.map_key == "1"
     assert setting_for_key("trigger_x") is None
     assert setting_for_key("volume") is None
+
+
+async def test_set_value_already_set_sends_nothing(client: Receiver, fake: FakeReceiver) -> None:
+    sent = len(fake.received)
+    for key in ("dimmer", "dynamic_eq", "audio_delay", "channel_level_fl"):
+        setting = settings(client)[key]
+        current = setting.read(client.state)  # type: ignore[attr-defined]
+        assert await client.set_setting(setting, current) == setting.raw(client.state)  # type: ignore[arg-type]
+    assert len(fake.received) == sent
+
+
+def test_base_setting_has_no_reader() -> None:
+    with pytest.raises(NotImplementedError):
+        Setting(key="x", code="X", command="X").read(State())
+
+
+def test_every_reason_has_a_message() -> None:
+    import json
+    from pathlib import Path
+
+    from pydenonconnect import settings as module
+
+    reasons = {v for k, v in vars(module).items() if k.isupper() and isinstance(v, str)}
+    strings = Path(__file__).parents[2] / "custom_components/denon_connect/strings.json"
+    messages = json.loads(strings.read_text(encoding="utf-8"))["exceptions"]
+    assert reasons <= messages.keys()

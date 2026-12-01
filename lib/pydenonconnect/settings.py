@@ -6,6 +6,9 @@ The few speaker and volume setup values Denon doesn't document (LFE low-pass,
 subwoofer mode, muting level, volume scale) were verified on the X3700H
 (docs/PROTOCOL.md section 6). Sizes, distances and crossovers aren't here:
 Audyssey sets them, and changing one may undo its calibration.
+
+When a setting applies comes from the X3700H owner's manual and the live
+tests; docs/PROTOCOL.md section 7 lists each rule with its source.
 """
 
 from __future__ import annotations
@@ -16,15 +19,39 @@ from dataclasses import dataclass, field
 from .protocol import db_to_level, db_to_lfe, level_to_db, lfe_to_db
 from .state import State
 
-# Why a setting can't be changed right now. The integration translates these.
+# Why a setting can't be changed right now, from state the library can see.
+# The integration translates these; docs/PROTOCOL.md section 7 cites each.
 DYNAMIC_EQ_ON = "dynamic_eq_on"
 TONE_CONTROL_OFF = "tone_control_off"
 NOT_DOLBY_SURROUND = "not_dolby_surround"
 NOT_DTS_X = "not_dts_x"
 DIRECT_MODE = "direct_mode"
-# Why the receiver may have ignored a setting. It gives no reason itself.
+MULTEQ_OFF = "multeq_off"
+MULTEQ_ON = "multeq_on"
+LFC_OFF = "lfc_off"
+HDMI_AUDIO_TV = "hdmi_audio_tv"
+CINEMA_EQ_MODE = "cinema_eq_mode"
+EFFECT_LEVEL_MODE = "effect_level_mode"
+DELAY_TIME_MODE = "delay_time_mode"
+SPEAKER_VIRTUALIZER_MODE = "speaker_virtualizer_mode"
+PICTURE_MODE_NOT_CUSTOM = "picture_mode_not_custom"
+VIDEO_MODE_BYPASS = "video_mode_bypass"
+CHANNEL_NOT_PLAYING = "channel_not_playing"
+# The likely reason when the receiver ignores a setting, for conditions the
+# library can't see (the input signal, headphones, the speaker setup).
 AUDYSSEY_CALIBRATION = "audyssey_calibration"
+MULTEQ_UNAVAILABLE = "multeq_unavailable"
 HDMI_VIDEO = "hdmi_video"
+NEEDS_DOLBY_SIGNAL = "needs_dolby_signal"
+NEEDS_DOLBY_OR_DTS_SIGNAL = "needs_dolby_or_dts_signal"
+NEEDS_DIALOG_CONTROL_SIGNAL = "needs_dialog_control_signal"
+NEEDS_LFE_SIGNAL = "needs_lfe_signal"
+NEEDS_HEADPHONES = "needs_headphones"
+NEEDS_IMAX_CONTENT = "needs_imax_content"
+NEEDS_RESTORER_SIGNAL = "needs_restorer_signal"
+AMP_ASSIGN_FRONT_B = "amp_assign_front_b"
+SPEAKER_VIRTUALIZER_SPEAKERS = "speaker_virtualizer_speakers"
+SUBWOOFER_OUTPUT_MODE = "subwoofer_output_mode"
 REPORT_ONLY = "report_only"
 
 
@@ -94,6 +121,10 @@ class Setting:
 
     def blocked(self, state: State) -> str | None:
         return self.gate(state) if self.gate else None
+
+    def read(self, state: State) -> bool | float | str | None:
+        """The current value as a switch, number or option key, or None if unknown."""
+        raise NotImplementedError
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -204,13 +235,68 @@ def _needs_dts_x(state: State) -> str | None:
 
 
 def _not_direct(state: State) -> str | None:
-    """Direct and Pure Direct bypass processing, so the receiver ignores these.
-
-    Seen on the X3700H: tone control, graphic EQ, subwoofer output, Audio
-    Restorer and lip sync were ignored in Direct and accepted in Stereo
-    (docs/PROTOCOL.md section 6).
-    """
+    """Direct and Pure Direct bypass processing, so the receiver ignores these."""
     return DIRECT_MODE if state.get("MS") in ("DIRECT", "PURE DIRECT") else None
+
+
+def _needs_multeq_on(state: State) -> str | None:
+    return MULTEQ_OFF if state.get("PSMULTEQ") == "OFF" else None
+
+
+def _needs_multeq_off(state: State) -> str | None:
+    multeq = state.get("PSMULTEQ")
+    return MULTEQ_ON if multeq is not None and multeq != "OFF" else None
+
+
+def _needs_lfc(state: State) -> str | None:
+    return LFC_OFF if state.get("PSLFC") == "OFF" else None
+
+
+def _needs_hdmi_audio_amp(state: State) -> str | None:
+    return HDMI_AUDIO_TV if state.get("VSAUDIO") == "TV" else None
+
+
+def _needs_picture_custom(state: State) -> str | None:
+    picture = state.get("PV")
+    return PICTURE_MODE_NOT_CUSTOM if picture is not None and picture != "CTM" else None
+
+
+def _needs_video_processing(state: State) -> str | None:
+    return VIDEO_MODE_BYPASS if state.get("VSVPM") == "BYP" else None
+
+
+def _needs_mode(reason: str, *modes: str) -> Callable[[State], str | None]:
+    """Applies only in the named sound modes, as MS reports them."""
+
+    def gate(state: State) -> str | None:
+        mode = state.get("MS")
+        return None if mode is None or mode in modes else reason
+
+    return gate
+
+
+def _not_in_mode(reason: str, *modes: str) -> Callable[[State], str | None]:
+    def gate(state: State) -> str | None:
+        return reason if state.get("MS") in modes else None
+
+    return gate
+
+
+def _needs_dolby_atmos_or_surround(state: State) -> str | None:
+    mode = state.get("MS")
+    if mode is None or mode == "DOLBY ATMOS" or "DSUR" in mode or mode == "DOLBY SURROUND":
+        return None
+    return SPEAKER_VIRTUALIZER_MODE
+
+
+def _channel_playing(channel: str) -> Callable[[State], str | None]:
+    """A trim applies only to a speaker that's playing, which CV lists."""
+
+    def gate(state: State) -> str | None:
+        playing = state.get_map("CV")
+        return CHANNEL_NOT_PLAYING if playing and channel not in playing else None
+
+    return gate
 
 
 def _all(*gates: Callable[[State], str | None]) -> Callable[[State], str | None]:
@@ -237,34 +323,69 @@ SWITCHES: tuple[SwitchSetting, ...] = (
         key="dynamic_eq",
         code="PSDYNEQ",
         command="PSDYNEQ ",
+        gate=_all(_not_direct, _needs_multeq_on),
         unconfirmed=AUDYSSEY_CALIBRATION,
     ),
     SwitchSetting(
         key="low_frequency_containment",
         code="PSLFC",
         command="PSLFC ",
+        gate=_all(_not_direct, _needs_multeq_on),
         unconfirmed=AUDYSSEY_CALIBRATION,
     ),
     SwitchSetting(
         key="tone_control",
         code="PSTONE CTRL",
         command="PSTONE CTRL ",
-        gate=_all(_not_direct, _needs_dynamic_eq_off),
+        gate=_all(_not_direct, _needs_hdmi_audio_amp, _needs_dynamic_eq_off),
     ),
-    SwitchSetting(key="cinema_eq", code="PSCINEMA EQ.", command="PSCINEMA EQ."),
-    SwitchSetting(key="loudness_management", code="PSLOM", command="PSLOM "),
+    SwitchSetting(
+        key="cinema_eq",
+        code="PSCINEMA EQ.",
+        command="PSCINEMA EQ.",
+        gate=_not_in_mode(CINEMA_EQ_MODE, "DIRECT", "PURE DIRECT", "STEREO"),
+    ),
+    SwitchSetting(
+        key="loudness_management",
+        code="PSLOM",
+        command="PSLOM ",
+        unconfirmed=NEEDS_DOLBY_SIGNAL,
+    ),
     SwitchSetting(key="dts_neural_x", code="PSNEURAL", command="PSNEURAL ", gate=_needs_dts_x),
     SwitchSetting(key="center_spread", code="PSCES", command="PSCES ", gate=_needs_dolby_surround),
-    SwitchSetting(key="speaker_virtualizer", code="PSSPV", command="PSSPV "),
-    # Turning graphic EQ on sets MultEQ to Off for the input, and turning it
-    # off again doesn't bring MultEQ back (docs/PROTOCOL.md section 6).
-    SwitchSetting(key="graphic_eq", code="PSGEQ", command="PSGEQ ", gate=_not_direct),
-    SwitchSetting(key="headphone_eq", code="PSHEQ", command="PSHEQ "),
-    SwitchSetting(key="subwoofer_output", code="PSSWR", command="PSSWR ", gate=_not_direct),
+    SwitchSetting(
+        key="speaker_virtualizer",
+        code="PSSPV",
+        command="PSSPV ",
+        gate=_needs_dolby_atmos_or_surround,
+        unconfirmed=SPEAKER_VIRTUALIZER_SPEAKERS,
+    ),
+    SwitchSetting(
+        key="graphic_eq",
+        code="PSGEQ",
+        command="PSGEQ ",
+        gate=_all(_not_direct, _needs_multeq_off),
+    ),
+    SwitchSetting(key="headphone_eq", code="PSHEQ", command="PSHEQ ", unconfirmed=NEEDS_HEADPHONES),
+    # The manual allows this only in Direct or Stereo with Subwoofer Mode
+    # LFE + Main, but the receiver echoed it in Stereo with LFE too.
+    SwitchSetting(
+        key="subwoofer_output",
+        code="PSSWR",
+        command="PSSWR ",
+        unconfirmed=SUBWOOFER_OUTPUT_MODE,
+    ),
     SwitchSetting(key="imax_subwoofer_mode", code="PSIMAXSWM", command="PSIMAXSWM "),
     # The echo takes over 2 s, and a command sent while the receiver is still
     # switching zones can stop it answering on every connection until standby.
-    SwitchSetting(key="all_zone_stereo", code="MNZST", command="MNZST ", timeout=5.0, settle=3.0),
+    SwitchSetting(
+        key="all_zone_stereo",
+        code="MNZST",
+        command="MNZST ",
+        gate=_needs_hdmi_audio_amp,
+        timeout=5.0,
+        settle=3.0,
+    ),
     SwitchSetting(key="bluetooth_transmitter", code="BTTX", command="BTTX "),
 )
 
@@ -274,12 +395,15 @@ SELECTS: tuple[SelectSetting, ...] = (
         code="PSMULTEQ",
         command="PSMULTEQ:",
         options={"AUDYSSEY": "audyssey", "BYP.LR": "bypass_lr", "FLAT": "flat", "OFF": "off"},
+        gate=_not_direct,
+        unconfirmed=MULTEQ_UNAVAILABLE,
     ),
     SelectSetting(
         key="reference_level_offset",
         code="PSREFLEV",
         command="PSREFLEV ",
         options={"0": "0_db", "5": "5_db", "10": "10_db", "15": "15_db"},
+        gate=_needs_multeq_on,
         unconfirmed=AUDYSSEY_CALIBRATION,
     ),
     SelectSetting(
@@ -287,6 +411,7 @@ SELECTS: tuple[SelectSetting, ...] = (
         code="PSDYNVOL",
         command="PSDYNVOL ",
         options={"OFF": "off", "LIT": "light", "MED": "medium", "HEV": "heavy"},
+        gate=_all(_not_direct, _needs_multeq_on),
         unconfirmed=AUDYSSEY_CALIBRATION,
     ),
     SelectSetting(
@@ -294,6 +419,7 @@ SELECTS: tuple[SelectSetting, ...] = (
         code="PSDRC",
         command="PSDRC ",
         options={"AUTO": "auto", "LOW": "low", "MID": "medium", "HI": "high", "OFF": "off"},
+        unconfirmed=NEEDS_DOLBY_OR_DTS_SIGNAL,
     ),
     SelectSetting(
         key="dimmer",
@@ -336,12 +462,14 @@ SELECTS: tuple[SelectSetting, ...] = (
         command="PSRSTR ",
         options={"OFF": "off", "LOW": "low", "MED": "medium", "HI": "high"},
         gate=_not_direct,
+        unconfirmed=NEEDS_RESTORER_SIGNAL,
     ),
     SelectSetting(
         key="front_speaker",
         code="PSFRONT",
         command="PSFRONT ",
         options={"SPA": "a", "SPB": "b", "A+B": "a_b"},
+        unconfirmed=AMP_ASSIGN_FRONT_B,
     ),
     SelectSetting(
         key="effect_speakers",
@@ -350,7 +478,11 @@ SELECTS: tuple[SelectSetting, ...] = (
         options={"FL": "floor", "HF": "height_and_floor", "FR": "front"},
     ),
     SelectSetting(
-        key="imax", code="PSIMAX", command="PSIMAX ", options=_named("AUTO", "ON", "OFF")
+        key="imax",
+        code="PSIMAX",
+        command="PSIMAX ",
+        options=_named("AUTO", "ON", "OFF"),
+        unconfirmed=NEEDS_IMAX_CONTENT,
     ),
     SelectSetting(
         key="imax_audio",
@@ -386,6 +518,7 @@ SELECTS: tuple[SelectSetting, ...] = (
             "DAY": "isf_day",
             "NGT": "isf_night",
         },
+        gate=_needs_video_processing,
         unconfirmed=HDMI_VIDEO,
     ),
     SelectSetting(
@@ -393,6 +526,7 @@ SELECTS: tuple[SelectSetting, ...] = (
         code="PVDNR",
         command="PVDNR ",
         options={"OFF": "off", "LOW": "low", "MID": "medium", "HI": "high"},
+        gate=_all(_needs_video_processing, _needs_picture_custom),
         unconfirmed=HDMI_VIDEO,
     ),
     SelectSetting(
@@ -426,6 +560,7 @@ SELECTS: tuple[SelectSetting, ...] = (
             "4K": "4k",
             "8K": "8k",
         },
+        unconfirmed=HDMI_VIDEO,
     ),
     SelectSetting(
         key="video_mode",
@@ -471,6 +606,8 @@ NUMBERS: tuple[NumberSetting, ...] = (
         command="PSCNTAMT ",
         minimum=1,
         maximum=7,
+        gate=_all(_not_direct, _needs_multeq_on, _needs_lfc),
+        unconfirmed=AUDYSSEY_CALIBRATION,
     ),
     NumberSetting(
         key="lfe_level",
@@ -480,6 +617,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         maximum=0,
         unit="dB",
         codec=LFE,
+        unconfirmed=NEEDS_LFE_SIGNAL,
     ),
     NumberSetting(
         key="audio_delay",
@@ -499,7 +637,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         maximum=6,
         unit="dB",
         codec=digits(2, 50),
-        gate=_all(_not_direct, _needs_tone_control),
+        gate=_all(_not_direct, _needs_hdmi_audio_amp, _needs_tone_control),
     ),
     NumberSetting(
         key="treble",
@@ -509,9 +647,16 @@ NUMBERS: tuple[NumberSetting, ...] = (
         maximum=6,
         unit="dB",
         codec=digits(2, 50),
-        gate=_all(_not_direct, _needs_tone_control),
+        gate=_all(_not_direct, _needs_hdmi_audio_amp, _needs_tone_control),
     ),
-    NumberSetting(key="dialog_control", code="PSDIC", command="PSDIC ", minimum=0, maximum=6),
+    NumberSetting(
+        key="dialog_control",
+        code="PSDIC",
+        command="PSDIC ",
+        minimum=0,
+        maximum=6,
+        unconfirmed=NEEDS_DIALOG_CONTROL_SIGNAL,
+    ),
     NumberSetting(
         key="sleep_timer",
         code="SLP",
@@ -521,7 +666,14 @@ NUMBERS: tuple[NumberSetting, ...] = (
         unit="min",
         codec=SLEEP,
     ),
-    NumberSetting(key="effect_level", code="PSEFF", command="PSEFF ", minimum=1, maximum=15),
+    NumberSetting(
+        key="effect_level",
+        code="PSEFF",
+        command="PSEFF ",
+        minimum=1,
+        maximum=15,
+        gate=_needs_mode(EFFECT_LEVEL_MODE, "ROCK ARENA", "JAZZ CLUB", "MONO MOVIE", "VIDEO GAME"),
+    ),
     NumberSetting(
         key="delay_time",
         code="PSDEL",
@@ -530,6 +682,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         maximum=300,
         unit="ms",
         codec=digits(3),
+        gate=_needs_mode(DELAY_TIME_MODE, "MATRIX"),
     ),
     NumberSetting(
         key="brightness",
@@ -538,6 +691,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         minimum=-50,
         maximum=50,
         codec=digits(3, 50),
+        gate=_all(_needs_video_processing, _needs_picture_custom),
         unconfirmed=HDMI_VIDEO,
     ),
     NumberSetting(
@@ -547,6 +701,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         minimum=-50,
         maximum=50,
         codec=digits(3, 50),
+        gate=_all(_needs_video_processing, _needs_picture_custom),
         unconfirmed=HDMI_VIDEO,
     ),
     NumberSetting(
@@ -556,6 +711,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         minimum=-50,
         maximum=50,
         codec=digits(3, 50),
+        gate=_all(_needs_video_processing, _needs_picture_custom),
         unconfirmed=HDMI_VIDEO,
     ),
     NumberSetting(
@@ -564,6 +720,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         command="PVENH ",
         minimum=0,
         maximum=12,
+        gate=_all(_needs_video_processing, _needs_picture_custom),
         unconfirmed=HDMI_VIDEO,
     ),
 )
@@ -581,6 +738,7 @@ def channel_level(channel: str) -> NumberSetting:
         step=0.5,
         unit="dB",
         codec=LEVEL,
+        gate=_all(_needs_hdmi_audio_amp, _channel_playing(channel)),
     )
 
 

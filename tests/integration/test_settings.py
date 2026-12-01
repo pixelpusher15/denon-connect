@@ -128,7 +128,19 @@ async def test_direct_mode_explains_and_sends_nothing(
 async def test_ignored_setting_gives_likely_reason(
     hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
 ) -> None:
-    fake.ignored.add("PSDYNVOL HEV")
+    # Loudness management needs a Dolby signal, which the integration can't see.
+    fake.ignored.add("PSLOM ON")
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, SWITCH, SERVICE_TURN_ON, f"switch.{PREFIX}_loudness_management")
+    assert error.value.translation_key == "needs_dolby_signal"
+    assert error.value.translation_placeholders == {"command": "PSLOM ON"}
+
+
+async def test_audyssey_settings_need_multeq(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    # The recording has MultEQ Off, which disables Dynamic Volume (owner's manual).
+    sent = len(fake.received)
     with pytest.raises(ServiceValidationError) as error:
         await call(
             hass,
@@ -137,16 +149,18 @@ async def test_ignored_setting_gives_likely_reason(
             f"select.{PREFIX}_dynamic_volume",
             **{ATTR_OPTION: "heavy"},
         )
-    assert error.value.translation_key == "audyssey_calibration"
-    assert error.value.translation_placeholders == {"command": "PSDYNVOL HEV"}
+    assert error.value.translation_key == "multeq_off"
+    assert len(fake.received) == sent
 
 
 async def test_ignored_setting_without_known_reason(
     hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
 ) -> None:
-    fake.ignored.add("PSLOM ON")
+    fake.ignored.add("DIM DIM")
     with pytest.raises(HomeAssistantError) as error:
-        await call(hass, SWITCH, SERVICE_TURN_ON, f"switch.{PREFIX}_loudness_management")
+        await call(
+            hass, SELECT, SERVICE_SELECT_OPTION, f"select.{PREFIX}_dimmer", **{ATTR_OPTION: "dim"}
+        )
     assert error.value.translation_key == "not_confirmed"
 
 
@@ -235,3 +249,15 @@ async def test_setting_added_when_it_first_appears(
     assert entity_id is not None
     # Picture mode isn't an everyday setting, so it arrives disabled.
     assert entity_registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+
+
+async def test_choosing_the_current_option_is_not_an_error(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    # The receiver doesn't echo a value it already has; that isn't a failure.
+    entity_id = f"select.{PREFIX}_dimmer"
+    current = hass.states.get(entity_id).state
+    sent = len(fake.received)
+    await call(hass, SELECT, SERVICE_SELECT_OPTION, entity_id, **{ATTR_OPTION: current})
+    assert len(fake.received) == sent
+    assert hass.states.get(entity_id).state == current

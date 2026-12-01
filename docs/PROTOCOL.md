@@ -432,7 +432,7 @@ Every setting in `lib/pydenonconnect/settings.py` was changed and restored on th
 - **Accepted and echoed:** IMAX subwoofer mode, IMAX audio and both IMAX filters, Bluetooth transmitter and output, dimmer, ECO, auto standby, picture mode, aspect ratio, HDMI audio out, HDMI monitor, video mode, sleep timer, channel trims, All Zone Stereo; in Stereo also tone control, graphic EQ, subwoofer output, Audio Restorer and lip sync.
 - **Ignored in Direct, accepted in Stereo:** tone control, graphic EQ, subwoofer output, Audio Restorer and lip sync (`PSDELAY`). Direct and Pure Direct bypass processing.
 - **Ignored with no signal in both modes:** Dynamic EQ, LFC, reference level, Dynamic Volume (MultEQ was Off), MultEQ itself, loudness management, headphone EQ, dynamic compression, front speaker A/B, IMAX mode, output resolution, containment amount, LFE level, dialog control, effect level, delay time, noise reduction and the picture levels. Each probably needs a signal, mode or hardware state the test didn't have; none is confirmed.
-- **Graphic EQ on turns MultEQ Off** for the input, and turning graphic EQ off again doesn't bring MultEQ back. Afterwards the receiver ignored every `PSMULTEQ:` value on Media Player and NET, over telnet and over HTTP (`formiPhoneAppDirect.xml`). Why is open.
+- **MultEQ on Media Player went from Audyssey to Off during the sweep, cause unknown.** It read Audyssey in Direct and Off shortly after switching to Stereo. Graphic EQ was turned on and off in between, but the owner's manual says graphic EQ can be set only while MultEQ is Off, so its acceptance means MultEQ was already Off by then. Afterwards the receiver ignored every `PSMULTEQ:` value on Media Player and NET, over telnet and over HTTP (`formiPhoneAppDirect.xml`), with no manual condition (Direct, headphones, DTS:X above 48 kHz) in effect. Retry with a signal playing.
 - **All Zone Stereo:** the echo of `MNZST ON` arrives after 2.2 to 3.5 s, followed by a second burst of zone lines. A command sent in that burst can stop the receiver sending anything, on every telnet connection, for minutes. It still accepts connections and some commands, and standby flushes the held output. Waiting 3 s after the echo avoided it in two full cycles.
 - **Busy receiver:** for about 5 s after power on and while the sound mode changes, replies are slow and some queries get no answer at all.
 - **Speaker and volume setup:** `SSLFL 120`, `SSSWM L+M`, `SSVCTZMAMLV 040` and `SSVCTZMADIS ABS` are each echoed, and restoring works. `SSVCTZMALIM 70` is echoed as `70`, so the volume limit takes a master volume step; the reported `76` is a step too, not one of the documented options.
@@ -445,3 +445,46 @@ With Spotify Connect playing on input `NET`, no `NS` or `NSE` line arrived in 80
 ### Zone 2
 
 Zone 2 queries answer whether the zone is on or off, so its state can be read at any time.
+
+## 7. When settings apply
+
+Each rule below has a source: the AVR-X3700H owner's manual (pages under `https://manuals.denon.com/AVRX3700H/NA/EN/`, read 2026-12-01), a footnote in Denon's protocol sheets, or the live tests in section 6. `lib/pydenonconnect/settings.py` turns the rules it can check from telnet state into gates, which refuse a change and say why without sending it. Rules that depend on something telnet doesn't show (the input signal, headphones, the speaker wiring) become the reason given when the receiver ignores a change.
+
+**Storage.** Surround parameters are stored per sound mode (manual, Surround Parameter page `GFNFSYvdfworfs`). MultEQ, Dynamic EQ, Reference Level Offset, Dynamic Volume, LFC and Containment Amount are stored per input (Audyssey page `GFNFSYphwaueoj`), as are tone (`SEHFSYrsdmuabm`), channel level adjust (`SEHFSYqmvyxgdd`) and Picture Adjust (`GFNFSYafailgul`).
+
+| Setting | Applies when | Source | In the library |
+| --- | --- | --- | --- |
+| MultEQ | Not in Direct or Pure Direct. Needs Audyssey Setup. Turned Off automatically with headphones. Audyssey menu unavailable with DTS:X above 48 kHz | `GFNFSYphwaueoj` | Gate: Direct. Ignored: reason |
+| Dynamic EQ, Dynamic Volume, LFC | MultEQ not Off. Not in Direct, Pure Direct or Virtual:X modes | `GFNFSYphwaueoj` | Gate: Direct, MultEQ Off |
+| Reference Level Offset | Effective only while Dynamic EQ is On, so needs MultEQ on | `GFNFSYphwaueoj` | Gate: MultEQ Off |
+| Containment Amount | LFC On | `GFNFSYphwaueoj` | Gate: Direct, MultEQ Off, LFC Off |
+| Graphic EQ | MultEQ Off. Not in Direct or Pure Direct | `GFNFSYuyviicam` | Gate: Direct, MultEQ on |
+| Headphone EQ | Headphones connected | `GFNFSYuyviicam` | Ignored: reason |
+| Tone control, bass, treble | Not in Direct or Pure Direct. Not while Dynamic EQ is On. Not with no audio signal or with HDMI Audio Out set to TV. Bass and treble need tone control On | `SEHFSYrsdmuabm` | Gate: Direct, HDMI audio TV, Dynamic EQ On (tone); tone control Off (bass, treble) |
+| Cinema EQ | Not in Direct, Pure Direct, Stereo or the original sound modes | `GFNFSYvdfworfs` | Gate: Direct, Pure Direct, Stereo |
+| Loudness Management | Dolby Digital, Dolby Digital Plus, TrueHD or Atmos input | `GFNFSYvdfworfs` | Ignored: reason |
+| Dynamic Compression | Dolby or DTS input. Auto not for DTS | `GFNFSYvdfworfs` | Ignored: reason |
+| Dialog Control | DTS:X input that supports it | `GFNFSYvdfworfs` | Ignored: reason |
+| LFE level | The signal has an LFE channel | `GFNFSYvdfworfs` | Ignored: reason |
+| Speaker Virtualizer | Dolby Atmos, Dolby Surround or "+Dolby Surround" modes, and only without height or surround speakers | `GFNFSYvdfworfs` | Gate: sound mode. Ignored: reason |
+| DTS Neural:X | DTS:X or DTS:X MSTR mode | `GFNFSYvdfworfs` | Gate: sound mode |
+| Center Spread | Not in the manual. Works in Dolby Surround | section 6, FY21 sheet | Gate: Dolby Surround |
+| Effect Level | Rock Arena, Jazz Club, Mono Movie, Video Game | `GFNFSYvdfworfs` | Gate: sound mode |
+| Delay Time | Matrix | `GFNFSYvdfworfs` | Gate: sound mode |
+| Subwoofer on/off | Direct or Stereo with Subwoofer Mode LFE + Main | `GFNFSYvdfworfs` | Ignored: reason. Not a gate: the receiver echoed it in Stereo with LFE |
+| IMAX | On only for IMAX DTS 5.1 content; not with headphones | `GFNFSYvdfworfs` | Ignored: reason |
+| IMAX filters and subwoofer mode | IMAX Audio Settings Manual | `GFNFSYvdfworfs` | None: the receiver echoed them on Auto |
+| Audio Restorer | Analog input or PCM at 44.1 or 48 kHz. Not in Direct or Pure Direct | `GFNFSYqdawoiqw`, section 6 | Gate: Direct. Ignored: reason |
+| Lip sync (`PSDELAY`) | Ignored in Direct with no signal, accepted in Stereo | section 6 only | Gate: Direct |
+| Front speaker A/B | Amp Assign set to Front B | FY20, FY21, FY23 sheets `@9`; `GFNFSYvpauanet` | Ignored: reason |
+| Channel level adjust | Only speakers currently playing (the ones `CV` lists). Not with HDMI Audio Out set to TV | `SEHFSYqmvyxgdd` | Gate: both |
+| All Zone Stereo | Not with HDMI Audio Out set to TV | `GFNFSYecctxnhb` | Gate |
+| Picture Mode | HDMI assigned to the input, no 4K or 8K signal, Video Mode not Bypass, i/p Scaler on, not in IMAX DTS modes | `GFNFSYafailgul` | Gate: Video Mode Bypass. Ignored: reason |
+| Contrast, brightness, saturation, noise reduction, enhancer | As Picture Mode, and Picture Mode set to Custom | `GFNFSYafailgul` | Gate: Bypass, not Custom. Ignored: reason |
+| Output resolution | HDMI assigned, no 4K or 8K input, i/p Scaler on, not in IMAX modes | `GFNFSYmlxuhedk` | Ignored: reason |
+| Setting the current value | The receiver doesn't echo a command for the value it already has (power, mute, volume, input and settings, live). Any volume command also unmutes | section 1.1, section 6 | Every setter returns without sending |
+
+The manual's Surround Parameter Table PDF (the mode-by-parameter matrix) and its table of modes per input signal are images and haven't been read.
+
+**Gaps the manual opens.** Room Size (Rock Arena, Jazz Club, Mono Movie, Video Game) isn't a setting yet. The manual lists a −20 dB muting level and a 60 to 80 volume limit, which disagree with the community notes and with the receiver reporting a limit of 76; both need a live check.
+

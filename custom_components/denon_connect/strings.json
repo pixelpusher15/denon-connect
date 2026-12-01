@@ -391,11 +391,23 @@
     }
   },
   "exceptions": {
+    "amp_assign_front_b": {
+      "message": "The receiver ignored {command}. Front speaker A/B needs Amp Assign set to Front B."
+    },
     "audyssey_calibration": {
-      "message": "The receiver ignored {command}. This setting needs an Audyssey calibration on the active speaker preset."
+      "message": "The receiver ignored {command}. This setting needs Audyssey Setup to have been run, and doesn't apply in Virtual:X sound modes."
     },
     "cannot_connect": {
       "message": "Couldn't connect to the receiver at {host}."
+    },
+    "channel_not_playing": {
+      "message": "This speaker's level can be changed only while it's playing."
+    },
+    "cinema_eq_mode": {
+      "message": "Cinema EQ doesn't apply in Direct, Pure Direct or Stereo."
+    },
+    "delay_time_mode": {
+      "message": "Delay time applies only in the Matrix sound mode."
     },
     "direct_mode": {
       "message": "Direct and Pure Direct bypass the receiver's processing, so this setting doesn't apply. Choose another sound mode first."
@@ -403,8 +415,47 @@
     "dynamic_eq_on": {
       "message": "Tone control works only while Dynamic EQ is off."
     },
+    "effect_level_mode": {
+      "message": "Effect level applies only in Rock Arena, Jazz Club, Mono Movie and Video Game."
+    },
+    "hdmi_audio_tv": {
+      "message": "This setting doesn't apply while HDMI audio out is set to the TV."
+    },
     "hdmi_video": {
-      "message": "The receiver ignored {command}. Picture settings apply only while an HDMI video signal is playing."
+      "message": "The receiver ignored {command}. Video settings need an HDMI input playing below 4K, with video processing on."
+    },
+    "lfc_off": {
+      "message": "Containment amount applies only while Audyssey LFC is on."
+    },
+    "multeq_off": {
+      "message": "This setting works only while MultEQ is on."
+    },
+    "multeq_on": {
+      "message": "Graphic EQ can be set only while MultEQ is off."
+    },
+    "multeq_unavailable": {
+      "message": "The receiver ignored {command}. MultEQ needs Audyssey Setup to have been run, turns off with headphones, and is unavailable with DTS:X above 48 kHz."
+    },
+    "needs_dialog_control_signal": {
+      "message": "The receiver ignored {command}. Dialog control applies only to DTS:X content that supports it."
+    },
+    "needs_dolby_or_dts_signal": {
+      "message": "The receiver ignored {command}. Dynamic compression applies only while a Dolby or DTS signal plays, and Auto isn't available for DTS."
+    },
+    "needs_dolby_signal": {
+      "message": "The receiver ignored {command}. Loudness management applies only while a Dolby signal plays."
+    },
+    "needs_headphones": {
+      "message": "The receiver ignored {command}. Headphone EQ applies only while headphones are connected."
+    },
+    "needs_imax_content": {
+      "message": "The receiver ignored {command}. IMAX On applies only to IMAX DTS 5.1 content, and not with headphones."
+    },
+    "needs_lfe_signal": {
+      "message": "The receiver ignored {command}. The LFE level applies only while the signal has an LFE channel."
+    },
+    "needs_restorer_signal": {
+      "message": "The receiver ignored {command}. Audio Restorer applies only to analog input or PCM at 44.1 or 48 kHz."
     },
     "not_confirmed": {
       "message": "The receiver didn't confirm {command}. It ignores commands that don't apply in its current state."
@@ -418,14 +469,29 @@
     "not_dts_x": {
       "message": "Neural:X on DTS:X applies only while a DTS:X track plays."
     },
+    "picture_mode_not_custom": {
+      "message": "Picture adjustments apply only while picture mode is Custom."
+    },
     "report_only": {
       "message": "The receiver reports this input mode but can't be set to it."
+    },
+    "speaker_virtualizer_mode": {
+      "message": "Speaker Virtualizer applies only in Dolby Atmos and Dolby Surround sound modes."
+    },
+    "speaker_virtualizer_speakers": {
+      "message": "The receiver ignored {command}. Speaker Virtualizer works only without height or surround speakers."
+    },
+    "subwoofer_output_mode": {
+      "message": "The receiver ignored {command}. Subwoofer on/off applies in Direct or Stereo with subwoofer mode set to LFE + Main."
     },
     "tone_control_off": {
       "message": "Bass and treble apply only while tone control is on."
     },
     "unknown_source": {
       "message": "{source} isn't one of this receiver's sources."
+    },
+    "video_mode_bypass": {
+      "message": "Picture settings don't apply while video mode is Bypass."
     }
   }
 }

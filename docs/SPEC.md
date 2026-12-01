@@ -202,7 +202,7 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 - [ ] Which command selects each upmixer when the input is Dolby or DTS rather than PCM. The modes offered per input are recorded (`docs/PROTOCOL.md` section 6); the commands that select them still need a test that switches modes and restores the original.
 - [x] `OPINF` and other undocumented queries: probed. `OPINFASP` and `OPINFINS` arrive unprompted and look like per-speaker and per-input-channel maps (`docs/PROTOCOL.md` section 6). Confirm which position is which before building the output channels sensor on them.
 - [x] Are MultEQ and Dynamic EQ stored per input as well as per speaker preset? Yes, per input (`docs/PROTOCOL.md` section 6).
-- [ ] Why the receiver ignored every `PSMULTEQ:` value after graphic EQ had turned MultEQ off on an input. Retry with a signal playing.
+- [ ] What turned MultEQ off on Media Player during the live tests, and why the receiver then ignored every `PSMULTEQ:` value. None of the manual's conditions was in effect (`docs/PROTOCOL.md` sections 6 and 7). Retry with a signal playing.
 - [x] HEOS check on the test unit, read-only, before milestone 4: the serial is in `player/get_players` and matches the UPnP serial; now-playing on a non-network input is the last network track, stale, with state `stop`; the album art URL loads from Home Assistant (`docs/protocol/HEOS.md`, live check). Not tested: whether the player ID survives a reboot, so resolve it by serial on every connection.
 - [ ] Graphic EQ and video setup values that only exist on the receiver's HTTPS web config (port 10443): in scope for 1.0, or later?
 - [x] Zones are child devices (`docs/ENTITIES.md`).

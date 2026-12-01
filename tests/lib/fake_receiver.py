@@ -109,11 +109,21 @@ class FakeReceiver:
             else:
                 writer.write(replies)
             return
-        if line in self.ignored:
+        if line in self.ignored or self._already_set(line):
             return
         echo = self._step_volume(line) if line in ("MVUP", "MVDOWN") else line
         writer.write(echo.encode() + b"\r")
         self._remember(echo)
+
+    def _already_set(self, line: str) -> bool:
+        """The receiver doesn't echo a command for the value it already has.
+
+        Sound modes are the exception: Denon's FY23 rule E says re-selecting
+        the current mode still returns the mode.
+        """
+        if line.startswith("MS"):
+            return False
+        return any(line in lines for lines in self.replies.values())
 
     def _step_volume(self, line: str) -> str:
         """Answer MVUP and MVDOWN the way the receiver does: with the new volume."""

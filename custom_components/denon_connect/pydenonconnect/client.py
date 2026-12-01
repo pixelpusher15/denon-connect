@@ -264,23 +264,40 @@ class Receiver:
 
     # Typed setters for the core controls.
 
+    # The receiver ignores a command that sets the value it already has: no
+    # echo, so the setter would time out (docs/PROTOCOL.md section 1.1, seen
+    # live for power, mute, volume, input and settings). Each setter below
+    # returns at once when the state already holds the value.
+
     async def set_power(self, on: bool, zone: Zone = Zone.MAIN) -> bool:
+        if self.state.power(zone) is on:
+            return on
         prefix = _zone_prefix(zone, "ZM")
         event = await self.set_value(f"{prefix}{'ON' if on else 'OFF'}", "ZM", zone)
         return event.value == "ON"
 
     async def set_volume_db(self, db: float, zone: Zone = Zone.MAIN) -> float:
-        """Set volume in dB, keeping half steps. Returns the volume the receiver reports."""
+        """Set volume in dB, keeping half steps. Returns the volume the receiver reports.
+
+        Any volume command also unmutes, so an unchanged volume isn't sent.
+        """
+        volume = db_to_volume(db)
+        if self.state.volume_db(zone) == volume_to_db(volume):
+            return volume_to_db(volume)
         prefix = _zone_prefix(zone, "MV")
-        event = await self.set_value(f"{prefix}{db_to_volume(db)}", "MV", zone)
+        event = await self.set_value(f"{prefix}{volume}", "MV", zone)
         return volume_to_db(event.value)
 
     async def set_mute(self, muted: bool, zone: Zone = Zone.MAIN) -> bool:
+        if self.state.muted(zone) is muted:
+            return muted
         prefix = "MU" if zone is Zone.MAIN else f"{_zone_code(zone)}MU"
         event = await self.set_value(f"{prefix}{'ON' if muted else 'OFF'}", "MU", zone)
         return event.value == "ON"
 
     async def set_source(self, source: str, zone: Zone = Zone.MAIN) -> str:
+        if self.state.source(zone) == source:
+            return source
         prefix = "SI" if zone is Zone.MAIN else _zone_code(zone)
         event = await self.set_value(f"{prefix}{source}", "SI", zone)
         return event.value
@@ -292,10 +309,13 @@ class Receiver:
         option key for a select. Raises SettingBlockedError if the setting
         can't apply now, and CommandTimeoutError if the receiver ignores it.
         """
+        line = setting.command + _encode(setting, value, self.state)
+        current = setting.raw(self.state)
+        if current is not None and setting.read(self.state) == value:
+            return current
         reason = setting.blocked(self.state)
         if reason:
             raise SettingBlockedError(setting, reason)
-        line = setting.command + _encode(setting, value, self.state)
         try:
             event = await self.set_value(
                 line, setting.code, timeout=setting.timeout, key=setting.map_key or None
