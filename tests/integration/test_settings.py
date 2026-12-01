@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -44,7 +45,7 @@ async def test_everyday_settings_enabled_and_categorized(
 ) -> None:
     entries = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
     settings = [e for e in entries if e.domain in (SWITCH, SELECT, NUMBER)]
-    assert len(settings) == 65
+    assert len(settings) == 69
     assert all(e.entity_category is EntityCategory.CONFIG for e in settings)
     enabled = {
         e.unique_id.removeprefix(f"{INFO.unique_id}_") for e in settings if not e.disabled_by
@@ -103,6 +104,24 @@ async def test_state_rule_explains_and_sends_nothing(
     with pytest.raises(ServiceValidationError) as error:
         await call(hass, NUMBER, SERVICE_SET_VALUE, f"number.{PREFIX}_bass", **{ATTR_VALUE: 2})
     assert error.value.translation_key == "tone_control_off"
+    assert len(fake.received) == sent
+
+
+async def test_direct_mode_explains_and_sends_nothing(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    direct = asyncio.Event()
+    entry.runtime_data.receiver.add_listener(
+        lambda changes: direct.set() if any(c.code == "MS" for c in changes) else None
+    )
+    fake.push("MSDIRECT")
+    await asyncio.wait_for(direct.wait(), timeout=5)
+    sent = len(fake.received)
+    with pytest.raises(ServiceValidationError) as error:
+        await call(
+            hass, NUMBER, SERVICE_SET_VALUE, f"number.{PREFIX}_audio_delay", **{ATTR_VALUE: 50}
+        )
+    assert error.value.translation_key == "direct_mode"
     assert len(fake.received) == sent
 
 

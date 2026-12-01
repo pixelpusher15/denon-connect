@@ -121,9 +121,9 @@ Columns: **Set** = command(s); **Query** = request form exactly as specced; **Ev
 | Mute | `MUON`, `MUOFF` | `MU?` | `MUON/OFF` |  | \[S23 5/15\] |
 | Zone 2/3 volume | `Z2UP/DOWN`, `Z2nn[5]` | `Z2?` | `Z2nn` | 00–98, 80 = 0 dB | \[S23 9/15\] |
 | Zone 2/3 mute | `Z2MUON/OFF` | `Z2MU?` | `Z2MUON/OFF` |  | \[S23 9/15\] |
-| Volume display scale | `SSVCTZMADIS REL\|ABS` | `SSVCTZMA ?` | `SSVCTZMADIS REL` … | REL/ABS | \[UNDOC\] \[CUS profile, author-verified\] |
-| Volume limit | `SSVCTZMALIM OFF\|060\|070\|080` | `SSVCTZMA ?` | `SSVCTZMALIM …` |  | \[UNDOC\] \[CUS profile\]. X3700H reports value `76` which is not in that set \[LIVE-D\] — option set incomplete/uncertain |
-| Muting level | `SSVCTZMAMLV MUT\|040` | `SSVCTZMA ?` |  | Full / −40 dB | \[UNDOC\] \[CUS profile\] |
+| Volume display scale | `SSVCTZMADIS REL\|ABS` | `SSVCTZMA ?` | `SSVCTZMADIS REL` … | REL/ABS | \[UNDOC\] \[CUS profile, author-verified\]; set verified \[LIVE-A\] |
+| Volume limit | `SSVCTZMALIM OFF\|060\|070\|080` | `SSVCTZMA ?` | `SSVCTZMALIM …` |  | \[UNDOC\] \[CUS profile\]. X3700H reports value `76` which is not in that set \[LIVE-D\]. `SSVCTZMALIM 70` echoes `70` \[LIVE-A\]: the value is a master volume step, so the option set is incomplete. Not an entity yet |
+| Muting level | `SSVCTZMAMLV MUT\|040` | `SSVCTZMA ?` |  | Full / −40 dB | \[UNDOC\] \[CUS profile\]; set verified \[LIVE-A\] |
 | Power-on level | `SSVCTZMAPON LAST\|MUT\|nnn` | `SSVCTZMA ?` |  |  | \[UNDOC\] \[CUS doc §2\], not implemented anywhere |
 | Balance | `BLRnn`/`BLLnn`, `BLLEFT/RIGHT` | `BL?` |  | L12..0..R12 | Not on any listed AVR \[S23 5/15\] |
 
@@ -246,8 +246,8 @@ Reported-only MS strings on FY23 (from \[S23 6/15\], X = supported): `DOLBY ATMO
 | Speaker config | `SSSPC<GRP> LAR\|SMA\|NON\|1SP\|2SP` | `SSSPC ?` | `SSSPC<GRP> <tok>` | groups FRO CEN SUA SUD FRH FRD TFR TPM TPR RHE BKD (size) and SWF SBK (count) | Author-verified set \[CUS profile\] |
 | Distances | `SSSDE<ch> nnnn` | `SSSDE ?` | `SSSDE<ch> nnnn`, `SSSDESTP <unit>`, `SSSDE END` | m×100 |  |
 | Crossover | `SSCFR<GRP> nnn`, `SSCFR IDV\|ALL`, `SSCFRALL nnn` | `SSCFR ?` | per group + mode + `END` | grid §2 | Live mode ALL, 100 Hz \[LIVE-D\] |
-| Subwoofer mode | `SSSWM LFE\|L+M` | `SSSWM ?` |  |  |  |
-| LPF for LFE | `SSLFL nnn` | `SSLFL ?` |  | 080–250 | Live 150 \[LIVE-D\] |
+| Subwoofer mode | `SSSWM LFE\|L+M` | `SSSWM ?` | `SSSWM <tok>` | LFE / LFE + Main | Set verified \[LIVE-A\] |
+| LPF for LFE | `SSLFL nnn` | `SSLFL ?` |  | 080 090 100 110 120 150 180 200 250 | Live 150 \[LIVE-D\]; set verified \[LIVE-A\]; list from the receiver's web setup via \[CUS profile\] |
 | Quick select names | — | `SSQSNZMA ?` | §3.4 |  |  |
 | Sound mode genre | — | `SSSMG ?` | §3.4 |  |  |
 | Source names / use | — | `SSFUN ?`, `SSSOD ?` | §3.3 |  |  |
@@ -422,8 +422,21 @@ The third digit of each `OPSML` entry is the selected flag (`021` = entry 02, se
 - **Per input:** lip sync (`PSDELAY` read 44, 24, 52 and 0 ms on four inputs), Audio Restorer (Low on `NET`), picture mode (Streaming on `NET`), Center Spread and the sound mode group.
 - **Per preset:** subwoofer count (`SSSPCSWF 2SP` on preset 1, `1SP` on preset 2), every channel level, distance and crossover, crossover mode (`SSCFR ALL` or `IDV`), subwoofer mode and LFE low-pass. With one subwoofer, `PSSWL2` and `CVSW2` aren't reported at all, but `SSLEV` still lists `SW2` at 0 dB. Take which channels exist from `SSSPC` and `CV`, never from `SSLEV`.
 - **Level adjust is calibration:** in both presets `PSCLV` equals `SSLEVC`, `PSSWL` equals `SSLEVSW` and `PSSWL2` equals `SSLEVSW2`.
-- **Not settled:** MultEQ read Audyssey on Media Player and 8K and Off on CBL/SAT, and Dynamic EQ also varied. They may be stored per input as well as per preset. Test before relying on either.
-- **Direct mode:** `PSBAS ?` went silent in Direct, consistent with tone control being bypassed.
+- **MultEQ and Dynamic EQ are per input:** in one session, 8K read Audyssey while NET and SAT/CBL read Off, each with its own Dynamic EQ value \[LIVE-A\]. MultEQ Off is often reported with Dynamic EQ On (also in the Atmos and DTS:X captures).
+- **Direct mode:** `PSBAS ?` went silent in Direct, consistent with tone control being bypassed. See the write tests below.
+
+### Write tests (2026-12-01)
+
+Every setting in `lib/pydenonconnect/settings.py` was changed and restored on the X3700H, with no input signal, on SAT/CBL (analog) and on Media Player in Direct and in Stereo \[LIVE-A\].
+
+- **Accepted and echoed:** IMAX subwoofer mode, IMAX audio and both IMAX filters, Bluetooth transmitter and output, dimmer, ECO, auto standby, picture mode, aspect ratio, HDMI audio out, HDMI monitor, video mode, sleep timer, channel trims, All Zone Stereo; in Stereo also tone control, graphic EQ, subwoofer output, Audio Restorer and lip sync.
+- **Ignored in Direct, accepted in Stereo:** tone control, graphic EQ, subwoofer output, Audio Restorer and lip sync (`PSDELAY`). Direct and Pure Direct bypass processing.
+- **Ignored with no signal in both modes:** Dynamic EQ, LFC, reference level, Dynamic Volume (MultEQ was Off), MultEQ itself, loudness management, headphone EQ, dynamic compression, front speaker A/B, IMAX mode, output resolution, containment amount, LFE level, dialog control, effect level, delay time, noise reduction and the picture levels. Each probably needs a signal, mode or hardware state the test didn't have; none is confirmed.
+- **Graphic EQ on turns MultEQ Off** for the input, and turning graphic EQ off again doesn't bring MultEQ back. Afterwards the receiver ignored every `PSMULTEQ:` value on Media Player and NET, over telnet and over HTTP (`formiPhoneAppDirect.xml`). Why is open.
+- **All Zone Stereo:** the echo of `MNZST ON` arrives after 2.2 to 3.5 s, followed by a second burst of zone lines. A command sent in that burst can stop the receiver sending anything, on every telnet connection, for minutes. It still accepts connections and some commands, and standby flushes the held output. Waiting 3 s after the echo avoided it in two full cycles.
+- **Busy receiver:** for about 5 s after power on and while the sound mode changes, replies are slow and some queries get no answer at all.
+- **Speaker and volume setup:** `SSLFL 120`, `SSSWM L+M`, `SSVCTZMAMLV 040` and `SSVCTZMADIS ABS` are each echoed, and restoring works. `SSVCTZMALIM 70` is echoed as `70`, so the volume limit takes a master volume step; the reported `76` is a step too, not one of the documented options.
+- **Not tested:** speaker sizes, distances and crossovers, which Audyssey calibration sets; the 12 V trigger, which may power connected equipment; quick select recall, which changes input and volume.
 
 ### Network sources
 

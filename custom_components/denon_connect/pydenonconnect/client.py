@@ -153,6 +153,8 @@ class Receiver:
         self._connection_listeners: list[Callable[[bool], None]] = []
         self._waiters: list[_Waiter] = []
         self._resync_task: asyncio.Task[None] | None = None
+        # Commands wait until this loop time while the receiver settles.
+        self._hold_until = 0.0
         self.synced = asyncio.Event()
 
     @property
@@ -200,6 +202,7 @@ class Receiver:
         replies come back whole. Raises CommandTimeoutError if none arrives.
         """
         timeout = self.command_timeout if timeout is None else timeout
+        await self._settled()
         if wait_for is None:
             await self._connection.send(command)
             return []
@@ -231,6 +234,7 @@ class Receiver:
         For keyed codes such as CV, `key` picks the entry to wait for.
         """
         timeout = self.command_timeout if timeout is None else timeout
+        await self._settled()
         waiter = self._add_waiter(
             lambda event: (
                 event.code == code and event.zone == zone and (key is None or event.key == key)
@@ -279,12 +283,24 @@ class Receiver:
             raise SettingBlockedError(setting, reason)
         line = setting.command + _encode(setting, value, self.state)
         try:
-            event = await self.set_value(line, setting.code, key=setting.map_key or None)
+            event = await self.set_value(
+                line, setting.code, timeout=setting.timeout, key=setting.map_key or None
+            )
         except CommandTimeoutError as error:
             if setting.unconfirmed:
                 raise SettingBlockedError(setting, setting.unconfirmed, line) from error
             raise
+        finally:
+            if setting.settle:
+                # Even after a timeout the receiver may still be switching.
+                self._hold_until = asyncio.get_running_loop().time() + setting.settle
         return event.value
+
+    async def _settled(self) -> None:
+        """Wait out the settle time of the last slow setting."""
+        delay = self._hold_until - asyncio.get_running_loop().time()
+        if delay > 0:
+            await asyncio.sleep(delay)
 
     async def set_speaker_preset(self, preset: int) -> int:
         """Switch speaker preset, then resync, because every calibration value changes."""

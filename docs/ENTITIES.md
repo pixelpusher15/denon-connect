@@ -54,7 +54,7 @@ Apply these in order to every command in `docs/protocol/catalog.csv`.
 
 ## Settings that apply only in some states
 
-Some settings are ignored in certain states, such as Dynamic EQ on a preset with no calibration, or Center Spread outside Dolby Surround.
+Some settings are ignored in certain states, such as Dynamic EQ on a preset with no calibration, Center Spread outside Dolby Surround, or tone control and lip sync in Direct and Pure Direct.
 
 - The entity keeps existing and stays available. It's never created and removed as the state changes.
 - It shows the receiver's last reported value, or unknown if there is none.

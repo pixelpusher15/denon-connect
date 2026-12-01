@@ -2,9 +2,10 @@
 
 Every command form and value range here comes from Denon's documents, merged
 in docs/protocol/catalog.csv, and the value formats from the X3700H fixtures.
-Speaker setup values (sizes, distances, crossovers, volume limits) aren't
-here: Denon documents no set commands for them, so they become entities once
-their setters are verified on a receiver.
+The few speaker and volume setup values Denon doesn't document (LFE low-pass,
+subwoofer mode, muting level, volume scale) were verified on the X3700H
+(docs/PROTOCOL.md section 6). Sizes, distances and crossovers aren't here:
+Audyssey sets them, and changing one may undo its calibration.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ DYNAMIC_EQ_ON = "dynamic_eq_on"
 TONE_CONTROL_OFF = "tone_control_off"
 NOT_DOLBY_SURROUND = "not_dolby_surround"
 NOT_DTS_X = "not_dts_x"
+DIRECT_MODE = "direct_mode"
 # Why the receiver may have ignored a setting. It gives no reason itself.
 AUDYSSEY_CALIBRATION = "audyssey_calibration"
 HDMI_VIDEO = "hdmi_video"
@@ -71,7 +73,9 @@ class Setting:
     followed by the encoded value. `gate` returns why the setting can't be
     changed right now, or None. `unconfirmed` is the likely reason when the
     receiver ignores a change, for settings that apply only in states the
-    library can't see.
+    library can't see. `timeout` replaces the client's command timeout for a
+    slow setting, and `settle` holds every later command for that many seconds
+    after the echo, while the receiver is still busy with the change.
     """
 
     key: str
@@ -80,6 +84,8 @@ class Setting:
     map_key: str = ""
     gate: Callable[[State], str | None] | None = None
     unconfirmed: str | None = None
+    timeout: float | None = None
+    settle: float = 0.0
 
     def raw(self, state: State) -> str | None:
         if self.map_key:
@@ -197,6 +203,25 @@ def _needs_dts_x(state: State) -> str | None:
     return None if mode is None or "DTS:X" in mode else NOT_DTS_X
 
 
+def _not_direct(state: State) -> str | None:
+    """Direct and Pure Direct bypass processing, so the receiver ignores these.
+
+    Seen on the X3700H: tone control, graphic EQ, subwoofer output, Audio
+    Restorer and lip sync were ignored in Direct and accepted in Stereo
+    (docs/PROTOCOL.md section 6).
+    """
+    return DIRECT_MODE if state.get("MS") in ("DIRECT", "PURE DIRECT") else None
+
+
+def _all(*gates: Callable[[State], str | None]) -> Callable[[State], str | None]:
+    """The first reason any of `gates` gives."""
+
+    def gate(state: State) -> str | None:
+        return next((reason for check in gates if (reason := check(state))), None)
+
+    return gate
+
+
 def _named(*values: str) -> dict[str, str]:
     """Options whose key is the receiver's value in lower case."""
     return {value: value.lower() for value in values}
@@ -224,18 +249,22 @@ SWITCHES: tuple[SwitchSetting, ...] = (
         key="tone_control",
         code="PSTONE CTRL",
         command="PSTONE CTRL ",
-        gate=_needs_dynamic_eq_off,
+        gate=_all(_not_direct, _needs_dynamic_eq_off),
     ),
     SwitchSetting(key="cinema_eq", code="PSCINEMA EQ.", command="PSCINEMA EQ."),
     SwitchSetting(key="loudness_management", code="PSLOM", command="PSLOM "),
     SwitchSetting(key="dts_neural_x", code="PSNEURAL", command="PSNEURAL ", gate=_needs_dts_x),
     SwitchSetting(key="center_spread", code="PSCES", command="PSCES ", gate=_needs_dolby_surround),
     SwitchSetting(key="speaker_virtualizer", code="PSSPV", command="PSSPV "),
-    SwitchSetting(key="graphic_eq", code="PSGEQ", command="PSGEQ "),
+    # Turning graphic EQ on sets MultEQ to Off for the input, and turning it
+    # off again doesn't bring MultEQ back (docs/PROTOCOL.md section 6).
+    SwitchSetting(key="graphic_eq", code="PSGEQ", command="PSGEQ ", gate=_not_direct),
     SwitchSetting(key="headphone_eq", code="PSHEQ", command="PSHEQ "),
-    SwitchSetting(key="subwoofer_output", code="PSSWR", command="PSSWR "),
+    SwitchSetting(key="subwoofer_output", code="PSSWR", command="PSSWR ", gate=_not_direct),
     SwitchSetting(key="imax_subwoofer_mode", code="PSIMAXSWM", command="PSIMAXSWM "),
-    SwitchSetting(key="all_zone_stereo", code="MNZST", command="MNZST "),
+    # The echo takes over 2 s, and a command sent while the receiver is still
+    # switching zones can stop it answering on every connection until standby.
+    SwitchSetting(key="all_zone_stereo", code="MNZST", command="MNZST ", timeout=5.0, settle=3.0),
     SwitchSetting(key="bluetooth_transmitter", code="BTTX", command="BTTX "),
 )
 
@@ -306,6 +335,7 @@ SELECTS: tuple[SelectSetting, ...] = (
         code="PSRSTR",
         command="PSRSTR ",
         options={"OFF": "off", "LOW": "low", "MED": "medium", "HI": "high"},
+        gate=_not_direct,
     ),
     SelectSetting(
         key="front_speaker",
@@ -403,6 +433,35 @@ SELECTS: tuple[SelectSetting, ...] = (
         command="VSVPM",
         options={"AUTO": "auto", "GAME": "game", "MOVI": "movie", "BYP": "bypass"},
     ),
+    # Speaker and volume setup. Denon doesn't document these set commands;
+    # each was confirmed on the X3700H, and the option lists come from the
+    # receiver's own web setup lists via the community integration.
+    SelectSetting(
+        key="lfe_low_pass",
+        code="SSLFL",
+        command="SSLFL ",
+        options=_hertz("080", "090", "100", "110", "120", "150", "180", "200", "250"),
+    ),
+    SelectSetting(
+        key="subwoofer_mode",
+        code="SSSWM",
+        command="SSSWM ",
+        options={"LFE": "lfe", "L+M": "lfe_and_main"},
+    ),
+    SelectSetting(
+        key="muting_level",
+        code="SSVCTZMA",
+        map_key="MLV",
+        command="SSVCTZMAMLV ",
+        options={"MUT": "full", "040": "minus_40_db"},
+    ),
+    SelectSetting(
+        key="volume_scale",
+        code="SSVCTZMA",
+        map_key="DIS",
+        command="SSVCTZMADIS ",
+        options={"REL": "relative", "ABS": "absolute"},
+    ),
 )
 
 NUMBERS: tuple[NumberSetting, ...] = (
@@ -430,6 +489,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         maximum=500,
         unit="ms",
         codec=digits(3),
+        gate=_not_direct,
     ),
     NumberSetting(
         key="bass",
@@ -439,7 +499,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         maximum=6,
         unit="dB",
         codec=digits(2, 50),
-        gate=_needs_tone_control,
+        gate=_all(_not_direct, _needs_tone_control),
     ),
     NumberSetting(
         key="treble",
@@ -449,7 +509,7 @@ NUMBERS: tuple[NumberSetting, ...] = (
         maximum=6,
         unit="dB",
         codec=digits(2, 50),
-        gate=_needs_tone_control,
+        gate=_all(_not_direct, _needs_tone_control),
     ),
     NumberSetting(key="dialog_control", code="PSDIC", command="PSDIC ", minimum=0, maximum=6),
     NumberSetting(

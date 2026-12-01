@@ -288,6 +288,41 @@
           "movie": "Movie",
           "bypass": "Bypass"
         }
+      },
+      "lfe_low_pass": {
+        "name": "LFE low pass",
+        "state": {
+          "80_hz": "80 Hz",
+          "90_hz": "90 Hz",
+          "100_hz": "100 Hz",
+          "110_hz": "110 Hz",
+          "120_hz": "120 Hz",
+          "150_hz": "150 Hz",
+          "180_hz": "180 Hz",
+          "200_hz": "200 Hz",
+          "250_hz": "250 Hz"
+        }
+      },
+      "subwoofer_mode": {
+        "name": "Subwoofer mode",
+        "state": {
+          "lfe": "LFE",
+          "lfe_and_main": "LFE + Main"
+        }
+      },
+      "muting_level": {
+        "name": "Muting level",
+        "state": {
+          "full": "Full",
+          "minus_40_db": "-40 dB"
+        }
+      },
+      "volume_scale": {
+        "name": "Volume scale",
+        "state": {
+          "relative": "Relative (dB)",
+          "absolute": "Absolute (0-98)"
+        }
       }
     },
     "sensor": {
@@ -361,6 +396,9 @@
     },
     "cannot_connect": {
       "message": "Couldn't connect to the receiver at {host}."
+    },
+    "direct_mode": {
+      "message": "Direct and Pure Direct bypass the receiver's processing, so this setting doesn't apply. Choose another sound mode first."
     },
     "dynamic_eq_on": {
       "message": "Tone control works only while Dynamic EQ is off."

@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 
 import pytest
 
@@ -15,6 +16,7 @@ from pydenonconnect import (
 )
 from pydenonconnect.settings import (
     AUDYSSEY_CALIBRATION,
+    DIRECT_MODE,
     DYNAMIC_EQ_ON,
     LEVEL,
     LFE,
@@ -41,7 +43,7 @@ def state_of(*lines: str) -> State:
 
 async def test_found_from_what_the_receiver_reports(client: Receiver) -> None:
     found = settings(client)
-    assert len(found) == 65
+    assert len(found) == 69
     # One trim per reported channel, including Subwoofer 2 (docs/PARITY.md section 7).
     assert "channel_level_sw2" in found
     assert "trigger_1" in found
@@ -59,6 +61,10 @@ async def test_reads_decode_receiver_values(client: Receiver) -> None:
     assert read["sleep_timer"] == 0
     assert read["effect_speakers"] == "height_and_floor"
     assert read["output_resolution"] == "4k"
+    assert read["lfe_low_pass"] == "150_hz"
+    assert read["subwoofer_mode"] == "lfe"
+    assert read["muting_level"] == "full"
+    assert read["volume_scale"] == "relative"
     # Nothing recalled yet.
     assert read["quick_select"] is None
 
@@ -134,6 +140,11 @@ def test_select_rejects_report_only_and_unknown_options() -> None:
         ("bass", ("PSBAS 50", "PSTONE CTRL OFF"), TONE_CONTROL_OFF),
         ("center_spread", ("PSCES ON", "MSDOLBY ATMOS"), NOT_DOLBY_SURROUND),
         ("dts_neural_x", ("PSNEURAL ON", "MSDOLBY ATMOS"), NOT_DTS_X),
+        # Direct bypasses processing, and comes before the other rules.
+        ("tone_control", ("PSTONE CTRL OFF", "PSDYNEQ ON", "MSDIRECT"), DIRECT_MODE),
+        ("bass", ("PSBAS 50", "PSTONE CTRL ON", "MSPURE DIRECT"), DIRECT_MODE),
+        ("graphic_eq", ("PSGEQ OFF", "MSDIRECT"), DIRECT_MODE),
+        ("audio_delay", ("PSDELAY 044", "MSDIRECT"), DIRECT_MODE),
     ],
 )
 def test_state_rules_block(key: str, lines: tuple[str, ...], reason: str) -> None:
@@ -151,6 +162,8 @@ def test_state_rules_block(key: str, lines: tuple[str, ...], reason: str) -> Non
         ("center_spread", ("PSCES ON", "MSM CH IN+DSUR")),
         ("dts_neural_x", ("PSNEURAL ON", "MSDTS:X MSTR")),
         ("dts_neural_x", ("PSNEURAL ON",)),
+        ("audio_delay", ("PSDELAY 044", "MSSTEREO")),
+        ("subwoofer_output", ("PSSWR ON", "MSDOLBY ATMOS")),
     ],
 )
 def test_state_rules_allow(key: str, lines: tuple[str, ...]) -> None:
@@ -189,6 +202,37 @@ async def test_set_channel_level_waits_for_its_channel(
     assert await task == "485"
     assert fake.received[-1] == "CVFR 485"
     assert trim.read(client.state) == -1.5
+
+
+async def test_set_keyed_volume_setting(client: Receiver, fake: FakeReceiver) -> None:
+    muting = settings(client)["muting_level"]
+    assert await client.set_setting(muting, "minus_40_db") == "040"  # type: ignore[arg-type]
+    assert fake.received[-1] == "SSVCTZMAMLV 040"
+    # The other volume values on the same code are untouched.
+    assert settings(client)["volume_scale"].read(client.state) == "relative"  # type: ignore[attr-defined]
+
+
+async def test_all_zone_stereo_holds_the_next_command(client: Receiver, fake: FakeReceiver) -> None:
+    stereo = settings(client)["all_zone_stereo"]
+    assert stereo.timeout is not None and stereo.timeout > 2.5  # the echo takes over 2 s
+    quick = replace(stereo, settle=0.2)
+    loop = asyncio.get_running_loop()
+    await client.set_setting(quick, True)
+    echoed = loop.time()
+    await client.set_setting(settings(client)["dimmer"], "dim")  # type: ignore[arg-type]
+    assert loop.time() - echoed >= 0.19
+    assert fake.received[-2:] == ["MNZST ON", "DIM DIM"]
+
+
+async def test_settle_holds_after_a_timeout_too(client: Receiver, fake: FakeReceiver) -> None:
+    stereo = replace(settings(client)["all_zone_stereo"], settle=0.2, timeout=0.05)
+    fake.ignored.add("MNZST ON")
+    loop = asyncio.get_running_loop()
+    with pytest.raises(TimeoutError):
+        await client.set_setting(stereo, True)
+    failed = loop.time()
+    await client.send_command("PW?", wait_for="PW")
+    assert loop.time() - failed >= 0.19
 
 
 async def test_set_blocked_by_state_sends_nothing(client: Receiver, fake: FakeReceiver) -> None:

@@ -214,3 +214,20 @@ Also defined but outside our needs: `event/groups_changed` (the spec's own revis
 10. Behaviour when the core HEOS integration is connected at the same time (events duplicated to both, no refusals).
 11. Idle timeout: how long an unused socket survives with and without `heart_beat`.
 12. Character encoding of titles with non-ASCII text.
+
+## Live check on the AVR-X3700H (2026-12-01)
+
+Queries only, plus `register_for_change_events`, on firmware 3.139.175 \[LIVE-A\].
+
+| Question | Answer |
+| --- | --- |
+| Port 1255 | Accepts a connection and answers in standby too. |
+| `get_players` | One player. `pid` is a bare JSON number. The record has an `ip` field (not in the spec) equal to the receiver's address, and `serial` equals the serial in the receiver's UPnP device info, so either identifies it. `name` is the HEOS friendly name with a trailing space; strip it. `lineout` is 0, a value the spec doesn't list. |
+| pid after a reboot | Not tested: a reboot is beyond a read-only check. Resolve the pid by serial on every connection. |
+| Now-playing on a non-network input | Returns the last network track (here a Spotify track, `type` `station`, with `image_url`, `mid`, `qid` and `sid` 4) with play state `stop`, both on Media Player and in standby. It's stale: show HEOS data only while the telnet source is a network source. |
+| Album art | The Spotify `image_url` (`i.scdn.co`) loads from the Home Assistant host: HTTP 200, JPEG. |
+| Volume and mute | Off the network input, `get_volume` reads 0 and `get_mute` reads `on`. On `NET` the volume event carried 57, the receiver's master volume on its 0 to 98 scale, with the telnet mute. Keep volume and mute on telnet. |
+| Switching to `NET` | **Resumes playback** of the last track: `player_state_changed` to `play`, `player_now_playing_changed`, and a progress event with `duration` in milliseconds. Switching away sends `stop` and volume 0. Selecting the network input from Home Assistant will restart whatever played last. |
+| Events | None arrive until `register_for_change_events?enable=on`. With it, input changes produced the events above within about a second. |
+
+Items 4, 6, 7, 9, 10, 11 and 12 of the list above are still open.
