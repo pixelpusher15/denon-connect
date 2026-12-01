@@ -58,7 +58,8 @@ async def test_values_from_recording(hass: HomeAssistant, entry: MockConfigEntry
     assert hass.states.get(f"switch.{PREFIX}_cinema_eq").state == STATE_OFF
     assert hass.states.get(f"select.{PREFIX}_multeq").state == "off"
     delay = hass.states.get(f"number.{PREFIX}_audio_delay")
-    assert delay.state == "44"
+    # Duration numbers go through Home Assistant's unit converter, so the state is a float.
+    assert float(delay.state) == 44
     assert delay.attributes[ATTR_UNIT_OF_MEASUREMENT] == "ms"
     assert hass.states.get(f"number.{PREFIX}_lfe").state == "0"
 
@@ -92,7 +93,7 @@ async def test_set_number(hass: HomeAssistant, entry: MockConfigEntry, fake: Fak
     entity_id = f"number.{PREFIX}_audio_delay"
     await call(hass, NUMBER, SERVICE_SET_VALUE, entity_id, **{ATTR_VALUE: 250})
     assert fake.received[-1] == "PSDELAY 250"
-    assert hass.states.get(entity_id).state == "250"
+    assert float(hass.states.get(entity_id).state) == 250
 
 
 async def test_state_rule_explains_and_sends_nothing(
