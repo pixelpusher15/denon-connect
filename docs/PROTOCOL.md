@@ -400,6 +400,7 @@ While a source plays, the receiver re-sends the whole `OPSMLALL` and `OPSML` lis
 
 - `SSHOS ?` returns the whole lip sync and HDMI group (`SSHOSCONARC`, `SSHOSPAS` and more); `SSHOSALS ?` alone is silent.
 - `MNZST?` answers; `MNZST ?` with a space doesn't.
+- `BTTX ?` answers with two lines on the same code: on/off (`BTTX OFF`) and the output mode (`BTTX SP`). The parser keeps the mode as its own code, `BTTXOUT`.
 - `PVSTM` (picture mode Streaming) starts with `PVST` (saturation). Longest-prefix matching alone gets this wrong: treat `PVST` as saturation only when a space and digits follow.
 
 ### Sound modes by input

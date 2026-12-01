@@ -212,6 +212,9 @@ def parse(line: str) -> Event:
     # Picture modes share a prefix with saturation: PVSTM is a mode, PVST 050 isn't.
     if line.startswith("PV") and line[2:] in PICTURE_MODES:
         return Event(line, Zone.MAIN, "PV", "", line[2:], Kind.SCALAR)
+    # BTTX reports on/off and the output mode as two lines: "BTTX OFF", "BTTX SP".
+    if line in ("BTTX SP", "BTTX BT"):
+        return Event(line, Zone.MAIN, "BTTXOUT", "", line[5:], Kind.SCALAR)
     for prefix, kind in _TABLE:
         if line.startswith(prefix):
             return _build(line, Zone.MAIN, _canonical(prefix), kind, line[len(prefix) :])

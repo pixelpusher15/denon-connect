@@ -187,8 +187,8 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 **Milestones**
 
 1. **Library core:** connection, parser, state model, resync, recorded fixtures from the X3700H. No HA code yet. Done: `lib/pydenonconnect/`, tested against the eight recorded states with a fake receiver.
-2. **Integration skeleton:** config flow, device, media player, sensors for signal info, diagnostics. Installable through HACS from the GitHub repo.
-3. **Settings:** all selects, numbers and switches from the parity checklist, with availability rules.
+2. **Integration skeleton:** config flow, device, media player, sensors for signal info, diagnostics. Installable through HACS from the GitHub repo. Done: running on the test install beside the old integrations.
+3. **Settings:** all selects, numbers and switches from the parity checklist, with availability rules. Done for every setting with a set command in Denon's documents (`lib/pydenonconnect/settings.py`, 65 entities on the X3700H, 21 enabled). Still open: the speaker setup values (sizes, distances, crossovers, LPF for LFE, subwoofer mode, volume limits), whose set commands come only from the community integration's notes, so they need a live check before they become entities; the graphic EQ bands and HDMI setup items, which need the web API on port 10443; and zone 2 settings, which move to milestone 5 with the zone devices.
 4. **New capabilities:** speaker presets, levels, sound mode mapping, services, and now-playing for network sources through a small HEOS CLI client. The main media player shows title, artist, album, art, position and duration on HEOS, Spotify Connect, AirPlay and other network sources, with play, pause, stop, next and previous, plus shuffle and repeat where the receiver supports them. Volume and mute stay on telnet. Starts with a read-only check on the test unit (see open questions).
 5. **Zones, discovery and polish:** zones 2/3, SSDP, options flow, translations, README.
 6. **Switch-over:** the test install moved to the new integration, old integrations removed, version 1.0.0 tagged.

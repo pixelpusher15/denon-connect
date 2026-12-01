@@ -22,6 +22,274 @@
     }
   },
   "entity": {
+    "number": {
+      "containment_amount": {
+        "name": "Containment amount"
+      },
+      "lfe_level": {
+        "name": "LFE"
+      },
+      "audio_delay": {
+        "name": "Audio delay"
+      },
+      "bass": {
+        "name": "Bass"
+      },
+      "treble": {
+        "name": "Treble"
+      },
+      "dialog_control": {
+        "name": "Dialog control"
+      },
+      "sleep_timer": {
+        "name": "Sleep timer"
+      },
+      "effect_level": {
+        "name": "Effect level"
+      },
+      "delay_time": {
+        "name": "Delay time"
+      },
+      "brightness": {
+        "name": "Brightness"
+      },
+      "contrast": {
+        "name": "Contrast"
+      },
+      "saturation": {
+        "name": "Saturation"
+      },
+      "enhancer": {
+        "name": "Enhancer"
+      },
+      "channel_level": {
+        "name": "{channel} trim"
+      }
+    },
+    "select": {
+      "multeq": {
+        "name": "MultEQ",
+        "state": {
+          "audyssey": "Audyssey",
+          "bypass_lr": "L/R bypass",
+          "flat": "Flat",
+          "off": "Off"
+        }
+      },
+      "reference_level_offset": {
+        "name": "Reference level offset",
+        "state": {
+          "0_db": "0 dB",
+          "5_db": "5 dB",
+          "10_db": "10 dB",
+          "15_db": "15 dB"
+        }
+      },
+      "dynamic_volume": {
+        "name": "Dynamic volume",
+        "state": {
+          "off": "Off",
+          "light": "Light",
+          "medium": "Medium",
+          "heavy": "Heavy"
+        }
+      },
+      "dynamic_compression": {
+        "name": "Dynamic compression",
+        "state": {
+          "auto": "Auto",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "off": "Off"
+        }
+      },
+      "dimmer": {
+        "name": "Dimmer",
+        "state": {
+          "bright": "Bright",
+          "dim": "Dim",
+          "dark": "Dark",
+          "off": "Off"
+        }
+      },
+      "quick_select": {
+        "name": "Quick select"
+      },
+      "eco_mode": {
+        "name": "ECO mode",
+        "state": {
+          "on": "On",
+          "auto": "Auto",
+          "off": "Off"
+        }
+      },
+      "auto_standby": {
+        "name": "Auto standby",
+        "state": {
+          "off": "Off",
+          "15_min": "15 minutes",
+          "30_min": "30 minutes",
+          "60_min": "60 minutes"
+        }
+      },
+      "bluetooth_output": {
+        "name": "Bluetooth output",
+        "state": {
+          "bluetooth_and_speakers": "Bluetooth and speakers",
+          "bluetooth_only": "Bluetooth only"
+        }
+      },
+      "input_mode": {
+        "name": "Input mode",
+        "state": {
+          "auto": "Auto",
+          "hdmi": "HDMI",
+          "digital": "Digital",
+          "analog": "Analog",
+          "arc": "ARC",
+          "earc": "eARC",
+          "no_input": "No input"
+        }
+      },
+      "restorer": {
+        "name": "Restorer",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "front_speaker": {
+        "name": "Front speaker",
+        "state": {
+          "a": "A",
+          "b": "B",
+          "a_b": "A+B"
+        }
+      },
+      "effect_speakers": {
+        "name": "Effect speakers",
+        "state": {
+          "floor": "Floor",
+          "height_and_floor": "Height and floor",
+          "front": "Front"
+        }
+      },
+      "imax": {
+        "name": "IMAX",
+        "state": {
+          "auto": "Auto",
+          "on": "On",
+          "off": "Off"
+        }
+      },
+      "imax_audio": {
+        "name": "IMAX audio settings",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manual"
+        }
+      },
+      "imax_high_pass": {
+        "name": "IMAX high pass",
+        "state": {
+          "40_hz": "40 Hz",
+          "60_hz": "60 Hz",
+          "70_hz": "70 Hz",
+          "80_hz": "80 Hz",
+          "90_hz": "90 Hz",
+          "100_hz": "100 Hz",
+          "110_hz": "110 Hz",
+          "120_hz": "120 Hz",
+          "150_hz": "150 Hz",
+          "180_hz": "180 Hz",
+          "200_hz": "200 Hz",
+          "250_hz": "250 Hz"
+        }
+      },
+      "imax_low_pass": {
+        "name": "IMAX low pass",
+        "state": {
+          "70_hz": "70 Hz",
+          "80_hz": "80 Hz",
+          "90_hz": "90 Hz",
+          "100_hz": "100 Hz",
+          "110_hz": "110 Hz",
+          "120_hz": "120 Hz",
+          "150_hz": "150 Hz",
+          "180_hz": "180 Hz",
+          "200_hz": "200 Hz",
+          "250_hz": "250 Hz"
+        }
+      },
+      "picture_mode": {
+        "name": "Picture mode",
+        "state": {
+          "off": "Off",
+          "standard": "Standard",
+          "movie": "Movie",
+          "vivid": "Vivid",
+          "stream": "Stream",
+          "custom": "Custom",
+          "isf_day": "ISF day",
+          "isf_night": "ISF night"
+        }
+      },
+      "noise_reduction": {
+        "name": "Noise reduction",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "aspect_ratio": {
+        "name": "Aspect ratio",
+        "state": {
+          "normal": "Normal (4:3)",
+          "full": "Full (16:9)"
+        }
+      },
+      "hdmi_audio_out": {
+        "name": "HDMI audio out",
+        "state": {
+          "amp": "AMP",
+          "tv": "TV"
+        }
+      },
+      "hdmi_monitor_output": {
+        "name": "HDMI video output",
+        "state": {
+          "auto": "Auto",
+          "out_1": "Monitor 1",
+          "out_2": "Monitor 2"
+        }
+      },
+      "output_resolution": {
+        "name": "Output resolution",
+        "state": {
+          "auto": "Auto",
+          "480p": "480p/576p",
+          "1080i": "1080i",
+          "720p": "720p",
+          "1080p": "1080p",
+          "4k": "4K",
+          "8k": "8K"
+        }
+      },
+      "video_mode": {
+        "name": "Video mode",
+        "state": {
+          "auto": "Auto",
+          "game": "Game",
+          "movie": "Movie",
+          "bypass": "Bypass"
+        }
+      }
+    },
     "sensor": {
       "decoder": {
         "name": "Decoder"
@@ -38,17 +306,85 @@
       "sound_mode": {
         "name": "Sound mode"
       }
+    },
+    "switch": {
+      "dynamic_eq": {
+        "name": "Dynamic EQ"
+      },
+      "low_frequency_containment": {
+        "name": "Low frequency containment"
+      },
+      "tone_control": {
+        "name": "Tone control"
+      },
+      "cinema_eq": {
+        "name": "Cinema EQ"
+      },
+      "loudness_management": {
+        "name": "Loudness management"
+      },
+      "dts_neural_x": {
+        "name": "DTS Neural:X"
+      },
+      "center_spread": {
+        "name": "Center spread"
+      },
+      "speaker_virtualizer": {
+        "name": "Speaker virtualizer"
+      },
+      "graphic_eq": {
+        "name": "Graphic EQ"
+      },
+      "headphone_eq": {
+        "name": "Headphone EQ"
+      },
+      "subwoofer_output": {
+        "name": "Subwoofer output"
+      },
+      "imax_subwoofer_mode": {
+        "name": "IMAX subwoofer mode"
+      },
+      "all_zone_stereo": {
+        "name": "All zone stereo"
+      },
+      "bluetooth_transmitter": {
+        "name": "Bluetooth transmitter"
+      },
+      "trigger": {
+        "name": "Trigger {number}"
+      }
     }
   },
   "exceptions": {
+    "audyssey_calibration": {
+      "message": "The receiver ignored {command}. This setting needs an Audyssey calibration on the active speaker preset."
+    },
     "cannot_connect": {
       "message": "Couldn't connect to the receiver at {host}."
+    },
+    "dynamic_eq_on": {
+      "message": "Tone control works only while Dynamic EQ is off."
+    },
+    "hdmi_video": {
+      "message": "The receiver ignored {command}. Picture settings apply only while an HDMI video signal is playing."
     },
     "not_confirmed": {
       "message": "The receiver didn't confirm {command}. It ignores commands that don't apply in its current state."
     },
     "not_connected": {
       "message": "The receiver isn't connected."
+    },
+    "not_dolby_surround": {
+      "message": "Center spread applies only in a Dolby Surround sound mode."
+    },
+    "not_dts_x": {
+      "message": "Neural:X on DTS:X applies only while a DTS:X track plays."
+    },
+    "report_only": {
+      "message": "The receiver reports this input mode but can't be set to it."
+    },
+    "tone_control_off": {
+      "message": "Bass and treble apply only while tone control is on."
     },
     "unknown_source": {
       "message": "{source} isn't one of this receiver's sources."

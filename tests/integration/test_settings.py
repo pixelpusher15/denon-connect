@@ -1,0 +1,163 @@
+"""Switch, select and number settings against the recorded Atmos state."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from typing import Any
+
+import pytest
+from homeassistant.components.number import ATTR_VALUE, SERVICE_SET_VALUE
+from homeassistant.components.number import DOMAIN as NUMBER
+from homeassistant.components.select import ATTR_OPTION, ATTR_OPTIONS, SERVICE_SELECT_OPTION
+from homeassistant.components.select import DOMAIN as SELECT
+from homeassistant.components.switch import DOMAIN as SWITCH
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    ATTR_UNIT_OF_MEASUREMENT,
+    CONF_HOST,
+    SERVICE_TURN_ON,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNKNOWN,
+    EntityCategory,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from conftest import HOST, INFO
+from custom_components.denon_connect.const import DOMAIN, ENABLED_SETTINGS
+from fake_receiver import FakeReceiver
+
+PREFIX = "denon_receiver"
+
+
+async def call(hass: HomeAssistant, domain: str, service: str, entity_id: str, **data: Any) -> None:
+    await hass.services.async_call(
+        domain, service, {ATTR_ENTITY_ID: entity_id, **data}, blocking=True
+    )
+
+
+async def test_everyday_settings_enabled_and_categorized(
+    hass: HomeAssistant, entry: MockConfigEntry, entity_registry: er.EntityRegistry
+) -> None:
+    entries = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+    settings = [e for e in entries if e.domain in (SWITCH, SELECT, NUMBER)]
+    assert len(settings) == 65
+    assert all(e.entity_category is EntityCategory.CONFIG for e in settings)
+    enabled = {
+        e.unique_id.removeprefix(f"{INFO.unique_id}_") for e in settings if not e.disabled_by
+    }
+    assert enabled == ENABLED_SETTINGS
+    assert len(enabled) <= 25  # docs/ENTITIES.md T1 budget
+
+
+async def test_values_from_recording(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    assert hass.states.get(f"switch.{PREFIX}_dynamic_eq").state == STATE_ON
+    assert hass.states.get(f"switch.{PREFIX}_cinema_eq").state == STATE_OFF
+    assert hass.states.get(f"select.{PREFIX}_multeq").state == "off"
+    delay = hass.states.get(f"number.{PREFIX}_audio_delay")
+    assert delay.state == "44"
+    assert delay.attributes[ATTR_UNIT_OF_MEASUREMENT] == "ms"
+    assert hass.states.get(f"number.{PREFIX}_lfe").state == "0"
+
+
+async def test_quick_select_uses_receiver_names(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    state = hass.states.get(f"select.{PREFIX}_quick_select")
+    assert state.state == STATE_UNKNOWN
+    assert state.attributes[ATTR_OPTIONS] == [f"Quick Select {n}" for n in range(1, 5)]
+
+
+async def test_turn_on_switch(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    await call(hass, SWITCH, SERVICE_TURN_ON, f"switch.{PREFIX}_cinema_eq")
+    assert fake.received[-1] == "PSCINEMA EQ.ON"
+    assert hass.states.get(f"switch.{PREFIX}_cinema_eq").state == STATE_ON
+
+
+async def test_select_option(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    entity_id = f"select.{PREFIX}_multeq"
+    await call(hass, SELECT, SERVICE_SELECT_OPTION, entity_id, **{ATTR_OPTION: "audyssey"})
+    assert fake.received[-1] == "PSMULTEQ:AUDYSSEY"
+    assert hass.states.get(entity_id).state == "audyssey"
+
+
+async def test_set_number(hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver) -> None:
+    entity_id = f"number.{PREFIX}_audio_delay"
+    await call(hass, NUMBER, SERVICE_SET_VALUE, entity_id, **{ATTR_VALUE: 250})
+    assert fake.received[-1] == "PSDELAY 250"
+    assert hass.states.get(entity_id).state == "250"
+
+
+async def test_state_rule_explains_and_sends_nothing(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    sent = len(fake.received)
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, NUMBER, SERVICE_SET_VALUE, f"number.{PREFIX}_bass", **{ATTR_VALUE: 2})
+    assert error.value.translation_key == "tone_control_off"
+    assert len(fake.received) == sent
+
+
+async def test_ignored_setting_gives_likely_reason(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    fake.ignored.add("PSDYNVOL HEV")
+    with pytest.raises(ServiceValidationError) as error:
+        await call(
+            hass,
+            SELECT,
+            SERVICE_SELECT_OPTION,
+            f"select.{PREFIX}_dynamic_volume",
+            **{ATTR_OPTION: "heavy"},
+        )
+    assert error.value.translation_key == "audyssey_calibration"
+    assert error.value.translation_placeholders == {"command": "PSDYNVOL HEV"}
+
+
+async def test_ignored_setting_without_known_reason(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    fake.ignored.add("PSLOM ON")
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, SWITCH, SERVICE_TURN_ON, f"switch.{PREFIX}_loudness_management")
+    assert error.value.translation_key == "not_confirmed"
+
+
+@pytest.fixture
+async def entry_with_sw2_seen(
+    hass: HomeAssistant, patch_receiver: None, entity_registry: er.EntityRegistry
+) -> AsyncIterator[MockConfigEntry]:
+    """Preset 2 is active, but Subwoofer 2 was seen on preset 1 before."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_HOST: HOST}, unique_id=INFO.unique_id, title="Denon Receiver"
+    )
+    config_entry.add_to_hass(hass)
+    entity_registry.async_get_or_create(
+        NUMBER,
+        DOMAIN,
+        f"{INFO.unique_id}_channel_level_sw2",
+        config_entry=config_entry,
+        suggested_object_id=f"{PREFIX}_subwoofer_2_trim",
+    )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    yield config_entry
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("fixture_state", ["preset2-pcm-multich"])
+async def test_channel_kept_across_presets(
+    hass: HomeAssistant, entry_with_sw2_seen: MockConfigEntry
+) -> None:
+    state = hass.states.get(f"number.{PREFIX}_subwoofer_2_trim")
+    assert state is not None
+    assert state.state == STATE_UNKNOWN
+    assert state.attributes["friendly_name"].endswith("Subwoofer 2 trim")

@@ -1,0 +1,542 @@
+"""The receiver's settings: how each one is read, written and when it applies.
+
+Every command form and value range here comes from Denon's documents, merged
+in docs/protocol/catalog.csv, and the value formats from the X3700H fixtures.
+Speaker setup values (sizes, distances, crossovers, volume limits) aren't
+here: Denon documents no set commands for them, so they become entities once
+their setters are verified on a receiver.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+
+from .protocol import db_to_level, db_to_lfe, level_to_db, lfe_to_db
+from .state import State
+
+# Why a setting can't be changed right now. The integration translates these.
+DYNAMIC_EQ_ON = "dynamic_eq_on"
+TONE_CONTROL_OFF = "tone_control_off"
+NOT_DOLBY_SURROUND = "not_dolby_surround"
+NOT_DTS_X = "not_dts_x"
+# Why the receiver may have ignored a setting. It gives no reason itself.
+AUDYSSEY_CALIBRATION = "audyssey_calibration"
+HDMI_VIDEO = "hdmi_video"
+REPORT_ONLY = "report_only"
+
+
+class SettingBlockedError(Exception):
+    """A setting can't be changed in the receiver's current state."""
+
+    def __init__(self, setting: Setting, reason: str, command: str | None = None) -> None:
+        super().__init__(f"{setting.key} can't be changed now: {reason}")
+        self.setting = setting
+        self.reason = reason
+        self.command = command
+
+
+@dataclass(frozen=True, slots=True)
+class Codec:
+    """Turns a number into the receiver's digits and back."""
+
+    decode: Callable[[str], float]
+    encode: Callable[[float], str]
+
+
+def digits(width: int, offset: int = 0) -> Codec:
+    """Whole numbers written with `width` digits, where `offset` means 0.
+
+    digits(2) writes 3 as "03"; digits(2, 50) writes -6 as "44".
+    """
+    return Codec(
+        decode=lambda value: float(int(value) - offset),
+        encode=lambda number: f"{round(number) + offset:0{width}d}",
+    )
+
+
+LEVEL = Codec(decode=level_to_db, encode=db_to_level)
+LFE = Codec(decode=lambda value: float(lfe_to_db(value)), encode=lambda db: db_to_lfe(round(db)))
+SLEEP = Codec(
+    decode=lambda value: 0.0 if value == "OFF" else float(int(value)),
+    encode=lambda minutes: "OFF" if round(minutes) == 0 else f"{round(minutes):03d}",
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Setting:
+    """One setting: where the receiver reports it and how to change it.
+
+    `command` is everything before the value, so the line sent is the command
+    followed by the encoded value. `gate` returns why the setting can't be
+    changed right now, or None. `unconfirmed` is the likely reason when the
+    receiver ignores a change, for settings that apply only in states the
+    library can't see.
+    """
+
+    key: str
+    code: str
+    command: str
+    map_key: str = ""
+    gate: Callable[[State], str | None] | None = None
+    unconfirmed: str | None = None
+
+    def raw(self, state: State) -> str | None:
+        if self.map_key:
+            return state.get_map(self.code).get(self.map_key)
+        return state.get(self.code)
+
+    def blocked(self, state: State) -> str | None:
+        return self.gate(state) if self.gate else None
+
+
+@dataclass(frozen=True, kw_only=True)
+class SwitchSetting(Setting):
+    on: str = "ON"
+    off: str = "OFF"
+
+    def read(self, state: State) -> bool | None:
+        value = self.raw(state)
+        if value == self.on:
+            return True
+        if value == self.off:
+            return False
+        return None
+
+    def encode(self, on: bool) -> str:
+        return self.on if on else self.off
+
+
+@dataclass(frozen=True, kw_only=True)
+class SelectSetting(Setting):
+    """A named choice. `options` maps the receiver's value to a stable option key.
+
+    `report_only` values are ones the receiver reports but won't accept.
+    """
+
+    options: Mapping[str, str]
+    report_only: frozenset[str] = frozenset()
+
+    def options_for(self, state: State) -> Mapping[str, str]:
+        return self.options
+
+    def read(self, state: State) -> str | None:
+        value = self.raw(state)
+        return None if value is None else self.options_for(state).get(value)
+
+    def encode_option(self, option: str, state: State) -> str:
+        for value, name in self.options_for(state).items():
+            if name == option:
+                if value in self.report_only:
+                    raise SettingBlockedError(self, REPORT_ONLY)
+                return value
+        raise ValueError(f"{option!r} isn't an option of {self.key}")
+
+
+@dataclass(frozen=True, kw_only=True)
+class QuickSelectSetting(SelectSetting):
+    """Quick select, named by the receiver (SSQSNZMA). 0 means none recalled."""
+
+    options: Mapping[str, str] = field(default_factory=dict)
+
+    def options_for(self, state: State) -> Mapping[str, str]:
+        names = state.get_map("SSQSNZMA")
+        return {
+            key[2:]: name
+            for key, name in sorted(names.items())
+            if key.startswith("QS") and key[2:].isdigit()
+        }
+
+
+@dataclass(frozen=True, kw_only=True)
+class NumberSetting(Setting):
+    minimum: float
+    maximum: float
+    step: float = 1.0
+    unit: str = ""
+    codec: Codec = field(default_factory=lambda: digits(2))
+
+    def read(self, state: State) -> float | None:
+        value = self.raw(state)
+        if value is None:
+            return None
+        try:
+            return self.codec.decode(value)
+        except ValueError:
+            return None
+
+    def encode(self, number: float) -> str:
+        if not self.minimum <= number <= self.maximum:
+            raise ValueError(f"{self.key} must be {self.minimum} to {self.maximum}, not {number}")
+        steps = (number - self.minimum) / self.step
+        if abs(steps - round(steps)) > 1e-6:
+            raise ValueError(f"{self.key} moves in steps of {self.step}, so {number} isn't valid")
+        return self.codec.encode(number)
+
+
+# State rules, from docs/SPEC.md "Settings that only apply in some states".
+
+
+def _needs_dynamic_eq_off(state: State) -> str | None:
+    return DYNAMIC_EQ_ON if state.get("PSDYNEQ") == "ON" else None
+
+
+def _needs_tone_control(state: State) -> str | None:
+    return TONE_CONTROL_OFF if state.get("PSTONE CTRL") == "OFF" else None
+
+
+def _needs_dolby_surround(state: State) -> str | None:
+    mode = state.get("MS")
+    if mode is None or "DSUR" in mode or mode == "DOLBY SURROUND":
+        return None
+    return NOT_DOLBY_SURROUND
+
+
+def _needs_dts_x(state: State) -> str | None:
+    mode = state.get("MS")
+    return None if mode is None or "DTS:X" in mode else NOT_DTS_X
+
+
+def _named(*values: str) -> dict[str, str]:
+    """Options whose key is the receiver's value in lower case."""
+    return {value: value.lower() for value in values}
+
+
+def _hertz(*values: str) -> dict[str, str]:
+    """Filter frequencies: "080" becomes the option "80_hz"."""
+    return {value: f"{int(value)}_hz" for value in values}
+
+
+SWITCHES: tuple[SwitchSetting, ...] = (
+    SwitchSetting(
+        key="dynamic_eq",
+        code="PSDYNEQ",
+        command="PSDYNEQ ",
+        unconfirmed=AUDYSSEY_CALIBRATION,
+    ),
+    SwitchSetting(
+        key="low_frequency_containment",
+        code="PSLFC",
+        command="PSLFC ",
+        unconfirmed=AUDYSSEY_CALIBRATION,
+    ),
+    SwitchSetting(
+        key="tone_control",
+        code="PSTONE CTRL",
+        command="PSTONE CTRL ",
+        gate=_needs_dynamic_eq_off,
+    ),
+    SwitchSetting(key="cinema_eq", code="PSCINEMA EQ.", command="PSCINEMA EQ."),
+    SwitchSetting(key="loudness_management", code="PSLOM", command="PSLOM "),
+    SwitchSetting(key="dts_neural_x", code="PSNEURAL", command="PSNEURAL ", gate=_needs_dts_x),
+    SwitchSetting(key="center_spread", code="PSCES", command="PSCES ", gate=_needs_dolby_surround),
+    SwitchSetting(key="speaker_virtualizer", code="PSSPV", command="PSSPV "),
+    SwitchSetting(key="graphic_eq", code="PSGEQ", command="PSGEQ "),
+    SwitchSetting(key="headphone_eq", code="PSHEQ", command="PSHEQ "),
+    SwitchSetting(key="subwoofer_output", code="PSSWR", command="PSSWR "),
+    SwitchSetting(key="imax_subwoofer_mode", code="PSIMAXSWM", command="PSIMAXSWM "),
+    SwitchSetting(key="all_zone_stereo", code="MNZST", command="MNZST "),
+    SwitchSetting(key="bluetooth_transmitter", code="BTTX", command="BTTX "),
+)
+
+SELECTS: tuple[SelectSetting, ...] = (
+    SelectSetting(
+        key="multeq",
+        code="PSMULTEQ",
+        command="PSMULTEQ:",
+        options={"AUDYSSEY": "audyssey", "BYP.LR": "bypass_lr", "FLAT": "flat", "OFF": "off"},
+    ),
+    SelectSetting(
+        key="reference_level_offset",
+        code="PSREFLEV",
+        command="PSREFLEV ",
+        options={"0": "0_db", "5": "5_db", "10": "10_db", "15": "15_db"},
+        unconfirmed=AUDYSSEY_CALIBRATION,
+    ),
+    SelectSetting(
+        key="dynamic_volume",
+        code="PSDYNVOL",
+        command="PSDYNVOL ",
+        options={"OFF": "off", "LIT": "light", "MED": "medium", "HEV": "heavy"},
+        unconfirmed=AUDYSSEY_CALIBRATION,
+    ),
+    SelectSetting(
+        key="dynamic_compression",
+        code="PSDRC",
+        command="PSDRC ",
+        options={"AUTO": "auto", "LOW": "low", "MID": "medium", "HI": "high", "OFF": "off"},
+    ),
+    SelectSetting(
+        key="dimmer",
+        code="DIM",
+        command="DIM ",
+        options={"BRI": "bright", "DIM": "dim", "DAR": "dark", "OFF": "off"},
+    ),
+    QuickSelectSetting(key="quick_select", code="MSQUICK", command="MSQUICK"),
+    SelectSetting(key="eco_mode", code="ECO", command="ECO", options=_named("ON", "AUTO", "OFF")),
+    SelectSetting(
+        key="auto_standby",
+        code="STBY",
+        command="STBY",
+        options={"OFF": "off", "15M": "15_min", "30M": "30_min", "60M": "60_min"},
+    ),
+    SelectSetting(
+        key="bluetooth_output",
+        code="BTTXOUT",
+        command="BTTX ",
+        options={"SP": "bluetooth_and_speakers", "BT": "bluetooth_only"},
+    ),
+    SelectSetting(
+        key="input_mode",
+        code="SD",
+        command="SD",
+        options={
+            "AUTO": "auto",
+            "HDMI": "hdmi",
+            "DIGITAL": "digital",
+            "ANALOG": "analog",
+            "ARC": "arc",
+            "EARC": "earc",
+            "NO": "no_input",
+        },
+        report_only=frozenset({"ARC", "EARC", "NO"}),
+    ),
+    SelectSetting(
+        key="restorer",
+        code="PSRSTR",
+        command="PSRSTR ",
+        options={"OFF": "off", "LOW": "low", "MED": "medium", "HI": "high"},
+    ),
+    SelectSetting(
+        key="front_speaker",
+        code="PSFRONT",
+        command="PSFRONT ",
+        options={"SPA": "a", "SPB": "b", "A+B": "a_b"},
+    ),
+    SelectSetting(
+        key="effect_speakers",
+        code="PSSP",
+        command="PSSP:",
+        options={"FL": "floor", "HF": "height_and_floor", "FR": "front"},
+    ),
+    SelectSetting(
+        key="imax", code="PSIMAX", command="PSIMAX ", options=_named("AUTO", "ON", "OFF")
+    ),
+    SelectSetting(
+        key="imax_audio",
+        code="PSIMAXAUD",
+        command="PSIMAXAUD ",
+        options=_named("AUTO", "MANUAL"),
+    ),
+    SelectSetting(
+        key="imax_high_pass",
+        code="PSIMAXHPF",
+        command="PSIMAXHPF ",
+        options=_hertz(
+            "040", "060", "070", "080", "090", "100", "110", "120", "150", "180", "200", "250"
+        ),
+    ),
+    SelectSetting(
+        key="imax_low_pass",
+        code="PSIMAXLPF",
+        command="PSIMAXLPF ",
+        options=_hertz("070", "080", "090", "100", "110", "120", "150", "180", "200", "250"),
+    ),
+    SelectSetting(
+        key="picture_mode",
+        code="PV",
+        command="PV",
+        options={
+            "OFF": "off",
+            "STD": "standard",
+            "MOV": "movie",
+            "VVD": "vivid",
+            "STM": "stream",
+            "CTM": "custom",
+            "DAY": "isf_day",
+            "NGT": "isf_night",
+        },
+        unconfirmed=HDMI_VIDEO,
+    ),
+    SelectSetting(
+        key="noise_reduction",
+        code="PVDNR",
+        command="PVDNR ",
+        options={"OFF": "off", "LOW": "low", "MID": "medium", "HI": "high"},
+        unconfirmed=HDMI_VIDEO,
+    ),
+    SelectSetting(
+        key="aspect_ratio",
+        code="VSASP",
+        command="VSASP",
+        options={"NRM": "normal", "FUL": "full"},
+    ),
+    SelectSetting(
+        key="hdmi_audio_out",
+        code="VSAUDIO",
+        command="VSAUDIO ",
+        options={"AMP": "amp", "TV": "tv"},
+    ),
+    SelectSetting(
+        key="hdmi_monitor_output",
+        code="VSMONI",
+        command="VSMONI",
+        options={"AUTO": "auto", "1": "out_1", "2": "out_2"},
+    ),
+    SelectSetting(
+        key="output_resolution",
+        code="VSSCH",
+        command="VSSCH",
+        options={
+            "AUTO": "auto",
+            "48P": "480p",
+            "10I": "1080i",
+            "72P": "720p",
+            "10P": "1080p",
+            "4K": "4k",
+            "8K": "8k",
+        },
+    ),
+    SelectSetting(
+        key="video_mode",
+        code="VSVPM",
+        command="VSVPM",
+        options={"AUTO": "auto", "GAME": "game", "MOVI": "movie", "BYP": "bypass"},
+    ),
+)
+
+NUMBERS: tuple[NumberSetting, ...] = (
+    NumberSetting(
+        key="containment_amount",
+        code="PSCNTAMT",
+        command="PSCNTAMT ",
+        minimum=1,
+        maximum=7,
+    ),
+    NumberSetting(
+        key="lfe_level",
+        code="PSLFE",
+        command="PSLFE ",
+        minimum=-10,
+        maximum=0,
+        unit="dB",
+        codec=LFE,
+    ),
+    NumberSetting(
+        key="audio_delay",
+        code="PSDELAY",
+        command="PSDELAY ",
+        minimum=0,
+        maximum=500,
+        unit="ms",
+        codec=digits(3),
+    ),
+    NumberSetting(
+        key="bass",
+        code="PSBAS",
+        command="PSBAS ",
+        minimum=-6,
+        maximum=6,
+        unit="dB",
+        codec=digits(2, 50),
+        gate=_needs_tone_control,
+    ),
+    NumberSetting(
+        key="treble",
+        code="PSTRE",
+        command="PSTRE ",
+        minimum=-6,
+        maximum=6,
+        unit="dB",
+        codec=digits(2, 50),
+        gate=_needs_tone_control,
+    ),
+    NumberSetting(key="dialog_control", code="PSDIC", command="PSDIC ", minimum=0, maximum=6),
+    NumberSetting(
+        key="sleep_timer",
+        code="SLP",
+        command="SLP",
+        minimum=0,
+        maximum=120,
+        unit="min",
+        codec=SLEEP,
+    ),
+    NumberSetting(key="effect_level", code="PSEFF", command="PSEFF ", minimum=1, maximum=15),
+    NumberSetting(
+        key="delay_time",
+        code="PSDEL",
+        command="PSDEL ",
+        minimum=0,
+        maximum=300,
+        unit="ms",
+        codec=digits(3),
+    ),
+    NumberSetting(
+        key="brightness",
+        code="PVBR",
+        command="PVBR ",
+        minimum=-50,
+        maximum=50,
+        codec=digits(3, 50),
+        unconfirmed=HDMI_VIDEO,
+    ),
+    NumberSetting(
+        key="contrast",
+        code="PVCN",
+        command="PVCN ",
+        minimum=-50,
+        maximum=50,
+        codec=digits(3, 50),
+        unconfirmed=HDMI_VIDEO,
+    ),
+    NumberSetting(
+        key="saturation",
+        code="PVST",
+        command="PVST ",
+        minimum=-50,
+        maximum=50,
+        codec=digits(3, 50),
+        unconfirmed=HDMI_VIDEO,
+    ),
+    NumberSetting(
+        key="enhancer",
+        code="PVENH",
+        command="PVENH ",
+        minimum=0,
+        maximum=12,
+        unconfirmed=HDMI_VIDEO,
+    ),
+)
+
+
+def channel_level(channel: str) -> NumberSetting:
+    """The trim of one speaker channel, as CV reports it: "FL", "SW2"."""
+    return NumberSetting(
+        key=f"channel_level_{channel.lower()}",
+        code="CV",
+        map_key=channel,
+        command=f"CV{channel} ",
+        minimum=-12,
+        maximum=12,
+        step=0.5,
+        unit="dB",
+        codec=LEVEL,
+    )
+
+
+def trigger(number: str) -> SwitchSetting:
+    """A 12 V trigger output, as TR reports it: "1"."""
+    return SwitchSetting(key=f"trigger_{number}", code="TR", map_key=number, command=f"TR{number} ")
+
+
+def available_settings(state: State) -> list[Setting]:
+    """Return the settings this receiver reports, including one per channel and trigger.
+
+    A receiver that doesn't report a setting doesn't have it.
+    """
+    settings: list[Setting] = [
+        setting for setting in (*SWITCHES, *SELECTS, *NUMBERS) if setting.raw(state) is not None
+    ]
+    settings += [channel_level(channel) for channel in state.get_map("CV")]
+    settings += [trigger(number) for number in sorted(state.get_map("TR"))]
+    return settings

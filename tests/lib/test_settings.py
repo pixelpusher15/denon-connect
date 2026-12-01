@@ -1,0 +1,220 @@
+import asyncio
+
+import pytest
+
+from fake_receiver import FakeReceiver
+from pydenonconnect import (
+    NumberSetting,
+    Receiver,
+    SelectSetting,
+    SettingBlockedError,
+    State,
+    SwitchSetting,
+    available_settings,
+    parse,
+)
+from pydenonconnect.settings import (
+    AUDYSSEY_CALIBRATION,
+    DYNAMIC_EQ_ON,
+    LEVEL,
+    LFE,
+    NOT_DOLBY_SURROUND,
+    NOT_DTS_X,
+    REPORT_ONLY,
+    SLEEP,
+    TONE_CONTROL_OFF,
+    channel_level,
+    digits,
+)
+
+
+def settings(client: Receiver) -> dict[str, object]:
+    return {setting.key: setting for setting in available_settings(client.state)}
+
+
+def state_of(*lines: str) -> State:
+    state = State()
+    for line in lines:
+        state.apply(parse(line))
+    return state
+
+
+async def test_found_from_what_the_receiver_reports(client: Receiver) -> None:
+    found = settings(client)
+    assert len(found) == 65
+    # One trim per reported channel, including Subwoofer 2 (docs/PARITY.md section 7).
+    assert "channel_level_sw2" in found
+    assert "trigger_1" in found
+    # Not on the X3700H: never answered, so no setting.
+    assert "panorama" not in found
+    assert all(key not in found for key in ("speaker_preset", "center_level", "sound_mode"))
+
+
+async def test_reads_decode_receiver_values(client: Receiver) -> None:
+    found = settings(client)
+    read = {key: setting.read(client.state) for key, setting in found.items()}  # type: ignore[attr-defined]
+    assert read["dynamic_eq"] is True
+    assert read["multeq"] == "off"
+    assert read["audio_delay"] == 44
+    assert read["sleep_timer"] == 0
+    assert read["effect_speakers"] == "height_and_floor"
+    assert read["output_resolution"] == "4k"
+    # Nothing recalled yet.
+    assert read["quick_select"] is None
+
+
+async def test_bluetooth_lines_kept_apart(client: Receiver) -> None:
+    found = settings(client)
+    transmitter = found["bluetooth_transmitter"]
+    output = found["bluetooth_output"]
+    assert isinstance(transmitter, SwitchSetting)
+    assert isinstance(output, SelectSetting)
+    assert transmitter.read(client.state) is False
+    assert output.read(client.state) == "bluetooth_and_speakers"
+
+
+async def test_quick_select_named_by_the_receiver(client: Receiver) -> None:
+    quick = settings(client)["quick_select"]
+    assert isinstance(quick, SelectSetting)
+    assert list(quick.options_for(client.state).values()) == [
+        f"Quick Select {n}" for n in range(1, 5)
+    ]
+
+
+def test_codecs() -> None:
+    assert digits(2).encode(3) == "03"
+    assert digits(2, 50).encode(-6) == "44"
+    assert digits(3, 50).decode("040") == -10
+    assert digits(3).encode(24) == "024"
+    assert LEVEL.encode(-5.5) == "445"
+    assert LEVEL.decode("525") == 2.5
+    assert LFE.encode(-5) == "05"
+    assert LFE.decode("05") == -5
+    assert SLEEP.encode(0) == "OFF"
+    assert SLEEP.encode(10) == "010"
+    assert SLEEP.decode("OFF") == 0
+
+
+def test_number_range_and_step() -> None:
+    trim = channel_level("FL")
+    assert trim.encode(1.5) == "515"
+    with pytest.raises(ValueError, match="-12"):
+        trim.encode(13)
+    with pytest.raises(ValueError, match="steps"):
+        trim.encode(1.25)
+
+
+def test_unreadable_number_is_unknown() -> None:
+    trim = channel_level("FL")
+    assert trim.read(state_of("CVFL XX")) is None
+    assert trim.read(State()) is None
+
+
+def test_switch_reads_unknown_values_as_none() -> None:
+    switch = SwitchSetting(key="x", code="PSLOM", command="PSLOM ")
+    assert switch.read(state_of("PSLOM AUTO")) is None
+
+
+def test_select_rejects_report_only_and_unknown_options() -> None:
+    state = state_of("SDEARC")
+    mode = next(s for s in available_settings(state) if s.key == "input_mode")
+    assert isinstance(mode, SelectSetting)
+    assert mode.read(state) == "earc"
+    with pytest.raises(SettingBlockedError) as blocked:
+        mode.encode_option("earc", state)
+    assert blocked.value.reason == REPORT_ONLY
+    with pytest.raises(ValueError, match="isn't an option"):
+        mode.encode_option("vinyl", state)
+
+
+@pytest.mark.parametrize(
+    ("key", "lines", "reason"),
+    [
+        ("tone_control", ("PSTONE CTRL OFF", "PSDYNEQ ON"), DYNAMIC_EQ_ON),
+        ("bass", ("PSBAS 50", "PSTONE CTRL OFF"), TONE_CONTROL_OFF),
+        ("center_spread", ("PSCES ON", "MSDOLBY ATMOS"), NOT_DOLBY_SURROUND),
+        ("dts_neural_x", ("PSNEURAL ON", "MSDOLBY ATMOS"), NOT_DTS_X),
+    ],
+)
+def test_state_rules_block(key: str, lines: tuple[str, ...], reason: str) -> None:
+    state = state_of(*lines)
+    setting = next(s for s in available_settings(state) if s.key == key)
+    assert setting.blocked(state) == reason
+
+
+@pytest.mark.parametrize(
+    ("key", "lines"),
+    [
+        ("tone_control", ("PSTONE CTRL OFF", "PSDYNEQ OFF")),
+        ("bass", ("PSBAS 50", "PSTONE CTRL ON")),
+        ("center_spread", ("PSCES ON", "MSDOLBY AUDIO-DSUR")),
+        ("center_spread", ("PSCES ON", "MSM CH IN+DSUR")),
+        ("dts_neural_x", ("PSNEURAL ON", "MSDTS:X MSTR")),
+        ("dts_neural_x", ("PSNEURAL ON",)),
+    ],
+)
+def test_state_rules_allow(key: str, lines: tuple[str, ...]) -> None:
+    state = state_of(*lines)
+    setting = next(s for s in available_settings(state) if s.key == key)
+    assert setting.blocked(state) is None
+
+
+async def test_set_switch(client: Receiver, fake: FakeReceiver) -> None:
+    cinema = settings(client)["cinema_eq"]
+    assert await client.set_setting(cinema, True) == "ON"  # type: ignore[arg-type]
+    assert fake.received[-1] == "PSCINEMA EQ.ON"
+
+
+async def test_set_select(client: Receiver, fake: FakeReceiver) -> None:
+    picture = settings(client)["picture_mode"]
+    assert await client.set_setting(picture, "movie") == "MOV"  # type: ignore[arg-type]
+    assert fake.received[-1] == "PVMOV"
+
+
+async def test_set_number(client: Receiver, fake: FakeReceiver) -> None:
+    delay = settings(client)["audio_delay"]
+    assert await client.set_setting(delay, 120) == "120"  # type: ignore[arg-type]
+    assert fake.received[-1] == "PSDELAY 120"
+
+
+async def test_set_channel_level_waits_for_its_channel(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    trim = settings(client)["channel_level_fr"]
+    assert isinstance(trim, NumberSetting)
+    # Another channel's line doesn't confirm this one.
+    task = asyncio.create_task(client.set_setting(trim, -1.5))
+    await asyncio.sleep(0)
+    fake.push("CVFL 52")
+    assert await task == "485"
+    assert fake.received[-1] == "CVFR 485"
+    assert trim.read(client.state) == -1.5
+
+
+async def test_set_blocked_by_state_sends_nothing(client: Receiver, fake: FakeReceiver) -> None:
+    sent = len(fake.received)
+    with pytest.raises(SettingBlockedError) as blocked:
+        await client.set_setting(settings(client)["tone_control"], True)  # type: ignore[arg-type]
+    assert blocked.value.reason == DYNAMIC_EQ_ON
+    assert len(fake.received) == sent
+
+
+async def test_ignored_setting_says_why(client: Receiver, fake: FakeReceiver) -> None:
+    fake.ignored.add("PSDYNEQ OFF")
+    with pytest.raises(SettingBlockedError) as blocked:
+        await client.set_setting(settings(client)["dynamic_eq"], False)  # type: ignore[arg-type]
+    assert blocked.value.reason == AUDYSSEY_CALIBRATION
+    assert blocked.value.command == "PSDYNEQ OFF"
+
+
+async def test_ignored_setting_without_a_known_reason_times_out(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.ignored.add("PSLOM ON")
+    with pytest.raises(TimeoutError):
+        await client.set_setting(settings(client)["loudness_management"], True)  # type: ignore[arg-type]
+
+
+async def test_wrong_value_type_raises(client: Receiver) -> None:
+    with pytest.raises(TypeError):
+        await client.set_setting(settings(client)["cinema_eq"], "on")  # type: ignore[arg-type]

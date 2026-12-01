@@ -12,7 +12,13 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .const import CONNECT_TIMEOUT, DEVICE_INFO_TIMEOUT, DOMAIN
 from .pydenonconnect import DeviceInfo, DeviceInfoError, Receiver, fetch_device_info
 
-PLATFORMS: list[Platform] = [Platform.MEDIA_PLAYER, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.MEDIA_PLAYER,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 @dataclass(slots=True)

@@ -242,3 +242,20 @@ Tags as in `docs/PROTOCOL.md`: `[LIVE-A]` verified live on a test AVR-X3700H, `[
 10. Quick select store (`MSQUICKn MEMORY`), next/previous sound mode (`MSRIGHT/LEFT`), trim reset (`CVZRL`), setup-menu cursor remote (`MN*`).
 11. Zone 2 extras: tone, channel level, HPF, stereo/mono, sleep, auto-standby, quick select \[S23 9/15\].
 12. Command confirmation semantics: report failure (or revert optimistic state) when no echo arrives, since the receiver silently ignores inapplicable commands \[LIVE-A\].
+
+## 16. Denon Connect status
+
+What the new integration covers so far, by section above. Entity keys and English names are in `custom_components/denon_connect/strings.json`; tiers are in `docs/ENTITIES.md` and `const.py` (`ENABLED_SETTINGS`).
+
+| Section | Covered | Still open |
+| --- | --- | --- |
+| 1. Media player core | Power, volume with half steps, volume step, mute, source | Transport and now playing (milestone 4) |
+| 2. Zones | — | Milestone 5 |
+| 3. Sources | Source list from `SSFUN`/`SSSOD` plus HEOS Music and Bluetooth; input mode (`SD`) with ARC, eARC and No input shown but refused as targets | Video select (`SV`) |
+| 4. Sound modes | Raw `MS` attribute and sensor; quick select (named from `SSQSNZMA`) | Sound mode select and group (milestone 4); quick select store |
+| 5. Audio info sensors | Decoder, mode info, sample rate, audio format | Decoded input signal |
+| 6. Audyssey / EQ | MultEQ, Dynamic EQ, reference level, Dynamic Volume, LFC, containment amount, graphic EQ on/off, headphone EQ | Graphic EQ bands (port 10443); calibration detection per preset (milestone 4) |
+| 7. Levels & speakers | Channel trims from `CV`, Subwoofer 2 included and kept across presets; LFE level (sign correct); subwoofer output; front speaker A/B | Center and subwoofer level adjust (milestone 4); sizes, distances, crossovers, LPF for LFE, subwoofer mode (reported, but not yet entities: their set commands need a live check) |
+| 8. Tone & surround | Tone control, bass, treble, loudness management, Cinema EQ, center spread, Neural:X, speaker virtualizer, effect level, dialog control, dynamic compression, restorer, audio delay 0 to 500 ms, delay time, IMAX mode and settings, effect speakers | Auto lip sync (`SSHOSALS ?` is silent on the X3700H) |
+| 9. Video | Video mode with Bypass, HDMI monitor output, aspect ratio, HDMI audio out, output resolution, picture mode (labels paired by value), contrast, brightness, saturation, enhancer, noise reduction | HDMI setup items (port 10443) |
+| 10. System | Dimmer, ECO, sleep timer, auto standby, 12 V triggers, Bluetooth transmitter and output, all zone stereo | Volume scale, limit and muting level (same as the speaker setup values); panel and remote lock (no query answers) |

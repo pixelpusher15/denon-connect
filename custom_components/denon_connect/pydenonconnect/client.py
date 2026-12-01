@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from .connection import Connection
 from .parser import Event, Zone, parse
 from .protocol import MIN_SPACING, PORT, db_to_volume, volume_to_db
+from .settings import NumberSetting, SelectSetting, Setting, SettingBlockedError, SwitchSetting
 from .state import Change, State
 
 _LOGGER = logging.getLogger(__name__)
@@ -218,11 +219,23 @@ class Receiver:
             self._remove_waiter(waiter)
 
     async def set_value(
-        self, command: str, code: str, zone: Zone = Zone.MAIN, timeout: float | None = None
+        self,
+        command: str,
+        code: str,
+        zone: Zone = Zone.MAIN,
+        timeout: float | None = None,
+        key: str | None = None,
     ) -> Event:
-        """Send a setter and wait for the receiver to report `code` for `zone`."""
+        """Send a setter and wait for the receiver to report `code` for `zone`.
+
+        For keyed codes such as CV, `key` picks the entry to wait for.
+        """
         timeout = self.command_timeout if timeout is None else timeout
-        waiter = self._add_waiter(lambda event: event.code == code and event.zone == zone)
+        waiter = self._add_waiter(
+            lambda event: (
+                event.code == code and event.zone == zone and (key is None or event.key == key)
+            )
+        )
         try:
             await self._connection.send(command)
             return await asyncio.wait_for(waiter.future, timeout)
@@ -252,6 +265,25 @@ class Receiver:
     async def set_source(self, source: str, zone: Zone = Zone.MAIN) -> str:
         prefix = "SI" if zone is Zone.MAIN else _zone_code(zone)
         event = await self.set_value(f"{prefix}{source}", "SI", zone)
+        return event.value
+
+    async def set_setting(self, setting: Setting, value: bool | float | str) -> str:
+        """Change a setting and return the value the receiver reports.
+
+        `value` is a bool for a switch, a number for a number setting and an
+        option key for a select. Raises SettingBlockedError if the setting
+        can't apply now, and CommandTimeoutError if the receiver ignores it.
+        """
+        reason = setting.blocked(self.state)
+        if reason:
+            raise SettingBlockedError(setting, reason)
+        line = setting.command + _encode(setting, value, self.state)
+        try:
+            event = await self.set_value(line, setting.code, key=setting.map_key or None)
+        except CommandTimeoutError as error:
+            if setting.unconfirmed:
+                raise SettingBlockedError(setting, setting.unconfirmed, line) from error
+            raise
         return event.value
 
     async def set_speaker_preset(self, preset: int) -> int:
@@ -308,6 +340,16 @@ class Receiver:
         for waiter in self._waiters:
             if not waiter.future.done():
                 waiter.future.set_exception(ConnectionError("connection lost"))
+
+
+def _encode(setting: Setting, value: bool | float | str, state: State) -> str:
+    if isinstance(setting, SwitchSetting) and isinstance(value, bool):
+        return setting.encode(value)
+    if isinstance(setting, SelectSetting) and isinstance(value, str):
+        return setting.encode_option(value, state)
+    if isinstance(setting, NumberSetting) and isinstance(value, int | float):
+        return setting.encode(value)
+    raise TypeError(f"{value!r} doesn't suit {setting.key}")
 
 
 def _zone_code(zone: Zone) -> str:
