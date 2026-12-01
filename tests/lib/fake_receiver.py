@@ -58,6 +58,8 @@ class FakeReceiver:
         self.replies = load_replies(FIXTURES / model / state)
         self.ignored: set[str] = set()
         self.received: list[str] = []
+        # Seconds every query reply is held back, in order, like a busy receiver.
+        self.lag = 0.0
         self._server: asyncio.Server | None = None
         self._writers: list[asyncio.StreamWriter] = []
         self.port = 0
@@ -101,8 +103,11 @@ class FakeReceiver:
     def _respond(self, line: str, writer: asyncio.StreamWriter) -> None:
         self.received.append(line)
         if line.endswith("?"):
-            for reply in self.replies.get(line, []):
-                writer.write(reply.encode() + b"\r")
+            replies = b"".join(reply.encode() + b"\r" for reply in self.replies.get(line, []))
+            if self.lag:
+                asyncio.get_running_loop().call_later(self.lag, _write, writer, replies)
+            else:
+                writer.write(replies)
             return
         if line in self.ignored:
             return
@@ -124,3 +129,8 @@ class FakeReceiver:
                 previous = parse(old)
                 if (previous.zone, previous.code, previous.key) == (new.zone, new.code, new.key):
                     lines[index] = echo
+
+
+def _write(writer: asyncio.StreamWriter, data: bytes) -> None:
+    if not writer.is_closing():
+        writer.write(data)

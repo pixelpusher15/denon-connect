@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import DenonConfigEntry, DenonRuntimeData
 from .const import CHANNEL_NAMES, DOMAIN, ENABLED_SETTINGS
@@ -21,9 +22,10 @@ from .pydenonconnect import (
     Zone,
     available_settings,
 )
-from .pydenonconnect.settings import channel_level
+from .pydenonconnect.settings import setting_for_key
 
 CHANNEL_KEY = "channel_level_"
+SETTING_DOMAINS = frozenset({Platform.NUMBER, Platform.SELECT, Platform.SWITCH})
 
 
 class DenonEntity(Entity):
@@ -102,22 +104,48 @@ def device_key(data: DenonRuntimeData) -> str:
 
 
 def settings_for_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> list[Setting]:
-    """Return the receiver's settings, keeping channels seen on other speaker presets.
+    """Return the receiver's settings, keeping every one it reported before.
 
-    A preset with one subwoofer doesn't report Subwoofer 2 at all. Its entity
-    stays, showing unknown, so dashboards and history survive a preset switch
-    (docs/ENTITIES.md rule 8).
+    A preset with one subwoofer doesn't report Subwoofer 2 at all, and a busy
+    or sleeping receiver leaves some queries unanswered. Those entities stay,
+    showing unknown, so dashboards and history survive (docs/ENTITIES.md rule 8).
     """
     data = entry.runtime_data
     settings = available_settings(data.receiver.state)
     known = {setting.key for setting in settings}
-    prefix = f"{device_key(data)}_{CHANNEL_KEY}"
+    prefix = f"{device_key(data)}_"
     for registered in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
-        if registered.unique_id.startswith(prefix):
-            channel = registered.unique_id.removeprefix(prefix).upper()
-            if f"{CHANNEL_KEY}{channel.lower()}" not in known:
-                settings.append(channel_level(channel))
+        if registered.domain not in SETTING_DOMAINS or not registered.unique_id.startswith(prefix):
+            continue
+        key = registered.unique_id.removeprefix(prefix)
+        if key not in known and (setting := setting_for_key(key)) is not None:
+            settings.append(setting)
+            known.add(key)
     return settings
+
+
+def setup_settings[S: Setting](
+    hass: HomeAssistant,
+    entry: DenonConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    kind: type[S],
+    make: Callable[[DenonRuntimeData, S], Entity],
+) -> None:
+    """Add an entity for each setting of `kind`, now and whenever a new one appears."""
+    data = entry.runtime_data
+    added: set[str] = set()
+
+    @callback
+    def add(settings: list[Setting]) -> None:
+        new = [s for s in settings if isinstance(s, kind) and s.key not in added]
+        if new:
+            added.update(setting.key for setting in new)
+            async_add_entities(make(data, setting) for setting in new)
+
+    add(settings_for_entry(hass, entry))
+    entry.async_on_unload(
+        data.receiver.add_listener(lambda _changes: add(available_settings(data.receiver.state)))
+    )
 
 
 class DenonSettingEntity(DenonEntity):

@@ -15,6 +15,32 @@ async def test_connect_runs_a_full_resync(client: Receiver, fake: FakeReceiver) 
     assert all(line.endswith("?") for line in fake.received)
 
 
+async def test_sync_waits_for_a_lagging_receiver(fake: FakeReceiver) -> None:
+    # A busy receiver answers seconds after the last query went out. The sync
+    # must still hold every answer, or settings found at setup go missing.
+    fake.lag = 1.0
+    receiver = Receiver("127.0.0.1", fake.port, spacing=0.0)
+    await receiver.connect(timeout=10)
+    try:
+        assert receiver.state.get_map("SSVCTZMA")  # from the last query group
+        assert receiver.state.get("MNMEN") is not None
+    finally:
+        await receiver.close()
+
+
+async def test_sync_gives_up_waiting_for_the_last_answer(
+    fake: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.SYNC_TIMEOUT", 0.2)
+    del fake.replies["MNMEN?"]
+    receiver = Receiver("127.0.0.1", fake.port, spacing=0.0)
+    await receiver.connect(timeout=5)
+    try:
+        assert receiver.synced.is_set()
+    finally:
+        await receiver.close()
+
+
 async def test_close_disconnects(client: Receiver) -> None:
     await client.close()
     assert not client.connected

@@ -181,3 +181,57 @@ async def test_channel_kept_across_presets(
     assert state is not None
     assert state.state == STATE_UNKNOWN
     assert state.attributes["friendly_name"].endswith("Subwoofer 2 trim")
+
+
+@pytest.fixture
+async def entry_with_picture_seen(
+    hass: HomeAssistant, patch_receiver: None, entity_registry: er.EntityRegistry
+) -> AsyncIterator[MockConfigEntry]:
+    """The receiver doesn't answer the picture mode query now, but did before."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_HOST: HOST}, unique_id=INFO.unique_id, title="Denon Receiver"
+    )
+    config_entry.add_to_hass(hass)
+    entity_registry.async_get_or_create(
+        SELECT,
+        DOMAIN,
+        f"{INFO.unique_id}_picture_mode",
+        config_entry=config_entry,
+        suggested_object_id=f"{PREFIX}_picture_mode",
+    )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    yield config_entry
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("fixture_state", ["zone2-on"])
+async def test_setting_kept_when_unanswered(
+    hass: HomeAssistant, entry_with_picture_seen: MockConfigEntry
+) -> None:
+    state = hass.states.get(f"select.{PREFIX}_picture_mode")
+    assert state is not None
+    assert state.state == STATE_UNKNOWN
+
+
+@pytest.mark.parametrize("fixture_state", ["zone2-on"])
+async def test_setting_added_when_it_first_appears(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    fake: FakeReceiver,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    unique_id = f"{INFO.unique_id}_picture_mode"
+    assert entity_registry.async_get_entity_id(SELECT, DOMAIN, unique_id) is None
+    seen = asyncio.Event()
+    entry.runtime_data.receiver.add_listener(
+        lambda changes: seen.set() if any(c.code == "PV" for c in changes) else None
+    )
+    fake.push("PVOFF")
+    await asyncio.wait_for(seen.wait(), timeout=5)
+    await hass.async_block_till_done()
+    entity_id = entity_registry.async_get_entity_id(SELECT, DOMAIN, unique_id)
+    assert entity_id is not None
+    # Picture mode isn't an everyday setting, so it arrives disabled.
+    assert entity_registry.async_get(entity_id).disabled_by is er.RegistryEntryDisabler.INTEGRATION

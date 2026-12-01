@@ -589,6 +589,18 @@ def trigger(number: str) -> SwitchSetting:
     return SwitchSetting(key=f"trigger_{number}", code="TR", map_key=number, command=f"TR{number} ")
 
 
+def setting_for_key(key: str) -> Setting | None:
+    """Return the setting a key names, including channel trims and triggers.
+
+    Lets a caller keep a setting the receiver once reported but doesn't now.
+    """
+    if key.startswith("channel_level_"):
+        return channel_level(key.removeprefix("channel_level_").upper())
+    if key.startswith("trigger_") and key.removeprefix("trigger_").isdigit():
+        return trigger(key.removeprefix("trigger_"))
+    return next((s for s in (*SWITCHES, *SELECTS, *NUMBERS) if s.key == key), None)
+
+
 def available_settings(state: State) -> list[Setting]:
     """Return the settings this receiver reports, including one per channel and trigger.
 

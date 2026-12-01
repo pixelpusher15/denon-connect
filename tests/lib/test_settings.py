@@ -27,6 +27,7 @@ from pydenonconnect.settings import (
     TONE_CONTROL_OFF,
     channel_level,
     digits,
+    setting_for_key,
 )
 
 
@@ -262,3 +263,12 @@ async def test_ignored_setting_without_a_known_reason_times_out(
 async def test_wrong_value_type_raises(client: Receiver) -> None:
     with pytest.raises(TypeError):
         await client.set_setting(settings(client)["cinema_eq"], "on")  # type: ignore[arg-type]
+
+
+def test_setting_for_key() -> None:
+    assert setting_for_key("dimmer") is not None
+    assert setting_for_key("channel_level_sw2") == channel_level("SW2")
+    trigger_1 = setting_for_key("trigger_1")
+    assert trigger_1 is not None and trigger_1.map_key == "1"
+    assert setting_for_key("trigger_x") is None
+    assert setting_for_key("volume") is None

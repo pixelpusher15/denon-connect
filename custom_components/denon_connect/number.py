@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import DenonConfigEntry, DenonRuntimeData
-from .entity import DenonSettingEntity, settings_for_entry
+from .entity import DenonSettingEntity, setup_settings
 from .pydenonconnect import NumberSetting
 
 PARALLEL_UPDATES = 1
@@ -24,11 +24,7 @@ async def async_setup_entry(
     entry: DenonConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities(
-        DenonNumber(entry.runtime_data, setting)
-        for setting in settings_for_entry(hass, entry)
-        if isinstance(setting, NumberSetting)
-    )
+    setup_settings(hass, entry, async_add_entities, NumberSetting, DenonNumber)
 
 
 class DenonNumber(DenonSettingEntity, NumberEntity):

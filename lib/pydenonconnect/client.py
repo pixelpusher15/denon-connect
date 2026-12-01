@@ -100,6 +100,8 @@ RESYNC_QUERIES: tuple[tuple[str, ...], ...] = (
     ("DIM ?", "ECO?", "SLP?", "STBY?", "TR?", "BTTX ?", "SSVCTZMA ?", "MNZST?", "MNMEN?"),
 )
 SETTLE_TIME = 0.5
+# How long resync waits for the answer to its last query before giving up.
+SYNC_TIMEOUT = 15.0
 DEFAULT_COMMAND_TIMEOUT = 2.0
 DEFAULT_CONNECT_TIMEOUT = 10.0
 RAW_QUIET_TIME = 0.3
@@ -185,11 +187,23 @@ class Receiver:
         return lambda: self._connection_listeners.remove(listener)
 
     async def resync(self) -> None:
-        """Query everything again, for example after a speaker preset switch."""
-        for group in RESYNC_QUERIES:
-            for query in group:
-                self._connection.send(query)
-        await self._connection.drain()
+        """Query everything again, for example after a speaker preset switch.
+
+        Done once the last query is answered. The receiver answers in order,
+        but a busy one (in standby, just after power on) lags seconds behind,
+        so a fixed wait after sending would miss the late replies.
+        """
+        last = RESYNC_QUERIES[-1][-1].rstrip("?").strip()
+        answered = self._add_waiter(lambda event: event.raw.startswith(last))
+        try:
+            for group in RESYNC_QUERIES:
+                for query in group:
+                    self._connection.send(query)
+            await self._connection.drain()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(asyncio.shield(answered.future), SYNC_TIMEOUT)
+        finally:
+            self._remove_waiter(answered)
         await asyncio.sleep(SETTLE_TIME)
         self.synced.set()
 
