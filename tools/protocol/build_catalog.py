@@ -9,14 +9,22 @@ To add a model year, parse its document to docs/specs/extracted/<source>.jsonl
 with the same keys, add it to SOURCES, and run:
 
     python -I -X utf8 tools/protocol/build_catalog.py
+
+The catalog never carries Denon's own wording: some source documents are
+marked confidential. Each description, and each prose note in the response
+column, is replaced by our paraphrase from descriptions.csv, keyed by a hash of
+the original so the original isn't stored. The build fails if one is missing:
+add a row for the hash it prints.
 """
 
 from __future__ import annotations
 
 import collections
 import csv
+import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +32,7 @@ EXTRACTED = ROOT / "docs" / "specs" / "extracted"
 OUT = ROOT / "docs" / "protocol" / "catalog.csv"
 FAMILIES_OUT = ROOT / "docs" / "protocol" / "families.csv"
 TIERS = Path(__file__).with_name("tiers.csv")
+DESCRIPTIONS = Path(__file__).with_name("descriptions.csv")
 SOURCES = ("fy17", "fy18", "fy20", "fy21", "fy23", "mz16", "mz17", "mz18", "mz20", "mz21")
 TARGET_MODEL = "AVR-X3700H"
 
@@ -144,7 +153,30 @@ def load() -> tuple[dict, list[str]]:
     return merged, models
 
 
+def text_id(text: str) -> str:
+    """The key of a source text in descriptions.csv."""
+    return hashlib.sha1(text.encode()).hexdigest()[:12]
+
+
+def load_paraphrases() -> dict[str, str]:
+    with DESCRIPTIONS.open(encoding="utf8", newline="") as handle:
+        return {row["id"]: row["description"] for row in csv.DictReader(handle)}
+
+
+def ours(text: str | None, paraphrases: dict[str, str], missing: set[str]) -> str | None:
+    """Return our wording for a text from Denon's documents."""
+    if not text:
+        return text
+    found = paraphrases.get(text_id(text))
+    if found is None:
+        missing.add(text_id(text))
+        return ""
+    return found
+
+
 def write_catalog(merged: dict) -> None:
+    paraphrases = load_paraphrases()
+    missing: set[str] = set()
     fields = [
         "key",
         "kind",
@@ -172,15 +204,26 @@ def write_catalog(merged: dict) -> None:
                     entry["kind"],
                     entry["family"],
                     entry["area"],
-                    entry["group"],
-                    entry["description"],
-                    entry["response"],
+                    # Short headings stay; a long one is Denon's prose too.
+                    ours(entry["group"], paraphrases, missing)
+                    if len((entry["group"] or "").split()) > 4
+                    else entry["group"],
+                    ours(entry["description"], paraphrases, missing),
+                    # Responses are command strings, except a few prose notes.
+                    ours(entry["response"], paraphrases, missing)
+                    if (entry["response"] or "").startswith("※")  # a note mark
+                    else entry["response"],
                     " ".join(entry["sources"]),
                     available.get(TARGET_MODEL, ""),
                     " ".join(yes),
                     " ".join(conditional),
                 ]
             )
+    if missing:
+        sys.exit(
+            f"{len(missing)} texts have no paraphrase in {DESCRIPTIONS.name}: "
+            + " ".join(sorted(missing))
+        )
 
 
 def write_families(merged: dict) -> list[dict]:

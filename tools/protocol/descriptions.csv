@@ -1,0 +1,539 @@
+id,description
+00174029dfa0,Auto standby setting for the main zone
+003e6ad913cf,"Zone 3 volume up or down, or set directly in dB"
+00aa3bd09f54,Reference level offset of 10 dB
+00fbe5ae3b42,"IMAX low-pass filter, set directly in Hz; three digits: 080, 090, 100, 110, 120, 150, 180, 200, 250"
+0224cbb21d48,Query: TMHD state
+0248dbf29659,Zone 2 sleep timer setting
+0329a80fb65e,Subwoofer 2 channel
+05030c3c4f6e,Picture mode: Movie
+056df24bd070,Query: power state
+05d0ce5d7437,Zone 2 HDMI out: through
+068d6e4a31e4,"Select input Internet Radio, start Recent playback"
+06e174f45170,"Audio delay: step up or down, or set directly to *** dB"
+0706ac2313d1,Surround back left channel (two surround back speakers)
+070c4a3bbe42,Picture mode set to OFF
+0743e0c01054,Two ASCII digits: 00 (OFF) or 38 to 62; 50 is 0 dB
+07e980aecf09,Query: HD radio state
+08981c7efd64,Query: stage width
+0910b4c232b3,Bluetooth transmitter set to ON
+099d58227881,Skip forward key
+09a0349f3959,Query: center width state
+0a7b2a740dea,Set picture mode to ISF Night
+0b478d05fc2e,Manual search backward
+0b6639c8c570,Zone 2 quick select 1-5
+0bb544392dac,"IMAX high-pass filter, set directly in Hz; three digits: 040, 060, 070, 080, 090, 100, 110, 120, 150, 180, 200, 250"
+0bdefbaa9aa1,Query: resolution for analog-to-HDMI output
+0c9edcf52174,Zone 2 power on or off
+0cb4a3daaf28,Query: PSDEL delay time
+0d4f2ee039f2,"HD preset up/down, or jump to preset number **"
+0d5ac454db7a,"Zone 3 channel volume: step up or down, or set directly to ** dB"
+0d5b35460646,Query: TP state
+0dfefdd03927,"Input source NET/USB, iRadio recent play"
+0e19050a59fb,Headphone EQ set to OFF
+0e65bd96a647,Movie
+0fb58e2fc522,"Three ASCII digits, 000 to 100; 050 is 0 (range -50 to +50)"
+1058fb5a999a,Front Dolby left channel
+1061cbd93bb5,Query: all-zone stereo state
+11f71cf12685,"Bass Sync up/down, or set directly in dB"
+124e060ecf9d,Query: mute state
+12f4aa90f459,Center channel
+136e1bebc138,Query: center gain state
+142831d7e367,Center spread on or off
+1458f96e48b8,Query: video select state
+146851734066,Query: enhancer state
+14862bba9968,HDMI upscaler off
+149490d26204,Stop playback
+1501f55b7442,"Set MultEQ, MultEQ XT or MultEQ XT32 mode directly"
+1537aec6a30b,Query: LFE level
+1629240f8e84,Query: main zone power
+165024ddba98,Sets Zone 3 auto standby
+1663d9244621,"Contrast up or down, or set directly to *** dB"
+16ad893262fb,Subwoofer 2 level adjust
+17296553bf8c,Query: Zone 3 mute state
+1743bb6c5b35,Query: RM mode
+174bcfeaceab,Query: MultEQ state
+17cc4074396d,Query: PSIMAXLPF state
+1898a02c796e,"MUON mutes, MUOFF unmutes"
+192b475bad3a,Zone 2 auto standby setting
+195e73ed5ff7,Turn graphic EQ on
+196d8d54741a,"Multicast current channel, multicast number, signal level"
+1a719f550e7c,Center level adjustment
+1ae5078aae69,Receiver accepts 1 to 15
+1c681d690ca3,Surround Dolby right channel
+1c853160d462,Dynamic EQ off
+1cae1a328fc9,Query: DAB state
+1d599daeca31,HDMI monitor set to automatic detection
+1dfff9a6e45a,Analog tuner: automatic tuning
+1e2ed51ee531,Set video select mode and choose the source
+20207310a84b,Center height channel
+20a3532db986,"Value: 1 to 7 (01 to 07), as the receiver allows"
+20cc4fbdae2d,Value: 0 to 16
+20e4aa60b83f,HDMI audio goes to the AVR's amplifier
+214327764b1c,Query: video processing state
+214925b5e6b7,Manual search stop
+22822794c886,Frequency as ****.** kHz on the AM band (values above 050000 are AM)
+232c84a3d17a,Query: bass level
+23873238e584,Preset channel 01 to 56
+24606cd2705c,Resolution: 1080i
+2543a07156b0,Resolution 720p
+256ec5923ddd,Query: chroma state
+26b592951cd4,Loudness management: set on or off directly
+272767b6134c,Zone 2 HDMI audio out set to PCM
+274c1b699e0e,Query: audio input mode
+275441576d2f,Speaker virtualizer on or off
+27cbabe1448f,Dynamic volume set to Heavy
+28cfa2375af5,Preset channel 01 to 56
+291dc827797d,Query: TF state
+2acdea8b4a48,Dynamic range control set to Off
+2ae88cc1bf33,Resets the system
+2b161888d620,Toggle repeat mode
+2b20df0f06f5,Store Zone 2 quick select 1 to 5
+2b25a78eae20,Query: bass sync state
+2c3672965a92,Query: bilingual mode
+2c81a381a524,"Containment amount up or down, or set directly to **"
+2d56458ca6f9,Cursor down
+2dcec59f0cdc,Query: on-screen display info list
+2df61ddafe1b,Close the setup menu
+2e0f001ad923,Query: Auro-Matic 3D preset
+2e29377ac7b5,Force HDMI input mode
+2e403ed046da,"LFE level, set directly; applies with 7.1-channel input"
+2fab6a626f52,Resolution 4K at 24/60/50 (HDMI)
+300476ce338b,Switches to 7.1CH IN mode
+306c9981c407,Set front height output
+30be74953270,"HD channel: step up or down, or set directly"
+30e37e67cfe9,Query: subwoofer output state
+3195fe2d0f13,"Zone 3 treble: step up or down, or set directly to ** dB"
+31b38ec4c452,"Select input iPod/USB, start USB playback"
+31e295dc9e26,Cancel Zone 2 mode; Zone 2 follows the main zone source
+324067de1e89,Force DTS mode on the digital input
+32a6145f22e9,Same as when set with the SI command
+33bb843f4e05,Output mode: Bluetooth only
+342c303731c4,Zone 2 channel setting
+345c19005151,Resolution: auto
+34891cea6d92,Dynamic range control set to 1
+3515c8ccd726,Store tuner preset /
+3516db954958,Query: Zone 2 HPF state
+35b892459521,Dynamic volume: medium
+3609b313578d,Restart the network
+3611cc85dd58,Lock the front panel buttons (master volume excluded)
+38ef6c5475d6,Remote control lock on or off
+3a82e8ebca51,Query: Cinema EQ state
+3b6b9ff873bc,Query: HDMI audio decode state
+3ba13ced99a2,"Input source USB, and start playback"
+3bcb5c32f7a6,"Zone 3 bass up or down, or set directly to ** dB"
+3df981c85d6f,Subwoofer mode on or off
+3e7cebea6baf,Query: Dynamic EQ state
+3e8a3133b4ba,"Two ASCII digits, 38 to 62; 50 is 0 dB"
+3f9c152e645a,"Two ASCII digits, 00 to 99; 00 is 0"
+40844c4027ee,Dynamic EQ on
+40e15e9ce0c4,Query: Bluetooth transmitter state
+40ffe131722a,"Value: two ASCII digits, 00 to 12; 00 is 0"
+413255ee20bf,Reference level offset of 0 dB
+413b063d21ad,"Two ASCII digits, 44 to 56; 50 is 0, covering -6 to +6"
+414270e20993,Query: front height output
+414a61f86bab,Set Auro-3D mode to Direct
+418748f3f1e2,Query: LFE state
+41f08656727a,Sleep timer for the main zone
+4212c5d518f9,Selects USB/iPod Direct input and starts playback
+423de7c3682d,Vertical stretch on
+42ef9e5c71ff,Video processing mode: bypass
+4303f0ddff6b,Query: aspect state
+437be7843ac2,"Three ASCII digits, 001 to 120; 010 is 10 min"
+439da1a45387,Subwoofer 1 level adjust
+43f7ba40522c,Bluetooth
+43fe8df5473d,Neural:X on or off
+447330463a26,Recall Zone 3 smart select 1 to 5
+45168b00850e,Query: PSIMAXHPF state
+45435a72484b,Query: DAODR state
+46d51c1627e2,Add to the favorites folder
+47100165692a,HDMI audio output set to TV
+47a7e76076c3,12-character ID number
+47c8cafd3ac9,Parameter name is identical
+47dbb66f44e8,Query: HD radio preset
+487612325381,Turns Cinema EQ (HT-EQ) on
+490623761760,"Bass: step up or down, or set directly to ** dB"
+490f0728d63f,Subwoofer 4 channel
+499803761cda,Top surround channel
+4a1a4a7405da,Set tuning mode to manual (not supported on DAB)
+4a64570a86b7,Query: picture mode state
+4a75cdd3cac1,Audyssey LFC off
+4b66ca734b0e,Surround back right channel (two-speaker SB setup)
+4d750968403f,Stores Zone 3 Smart Select 1 to 5
+4d7f7c907a1c,Turn the setup menu on
+4e67f3118425,Zone 3 power on or off
+4ff5b18a06d2,Front right channel
+51a23acc61c8,Query: audio delay
+51b8282597fa,Set HDMI resolution to 8K
+52ac74807008,"Command only, no reply"
+532ab1dc0b1d,Query: DADRC state
+533995be8e0d,Panorama on or off
+54015bd9aa41,HD preset memory
+542b854ee998,Query: CLV state
+5430d2e52356,"Dimension up/down, or set directly in dB"
+54aa1fc4e8ed,Receiver accepts 1 to 16
+54c81b6ae5d7,Rear height right channel
+5528f3581b23,"Two ASCII digits, 00 to 99; 00 is 0 dB, 10 is 10 dB"
+556fd2813138,Set picture mode to Vivid
+55ecadfc38af,Query: master volume
+56707008770a,Surround Dolby left channel
+567a23558fab,Panel buttons and master volume lock off
+5691dfcfeca8,Resolution 1080p (HDMI)
+56ae53eff386,"Two ASCII digits, 00 to 99; 00 is 0.0"
+56c149fb2c45,Picture mode: Standard
+57b00811bfea,Query: Zone 3 bass state
+585a72d3f7a4,Recall Zone 2 smart select 1 to 5
+590f09ae9231,"Center gain up/down, or set directly in dB"
+5ae863641cdc,"Center width up or down, or set directly to ** dB"
+5bd330e8838e,RSTR MID: mode 2
+5c00e498671b,Dynamic volume set to light
+5cc68ab41e7c,Value: 0.0 to 1.0
+5ccc4c252991,North America models only
+5cdba750ccee,Turn All Zone Stereo on
+5df406e996b4,Query: saturation
+5f63cd5acaac,Query: Zone 2 stereo/mono
+5f6d151c6cad,Query: height state
+60720b79af13,Query: speaker preset
+608e241b92e3,Switches Zone 4 ON/OFF
+609c21649cb3,Turns on Zone 3 and selects its source
+60f607f910ed,Query: HDMI-to-HDMI output resolution
+61c9dadafe46,Query: MSQUICK state
+6225bf0b0dea,Turn the Bluetooth transmitter off
+62333ce35956,Tone control on or off
+64f5cc43d0da,"Three ASCII digits, 000 to 999; 000 is 0 ms, 300 is 300 ms"
+64f5f33290c0,Zone 3 Quick Select 1 to 5
+65097d4ebef4,Resolution: 4K (24/60/50)
+65557b549677,"List line: up to 96 ASCII bytes, null (_) ends it; a leading flag byte marks playable track (bit 1), folder (bit 2), cursor (bit 4), picture (bit 7)"
+656277287bff,Surround right channel
+661a8c693414,"Forces digital input (optical, coaxial) mode"
+662856181cfa,Play/pause key
+667de2834cbf,Auro-Matic 3D strength
+66e04feea4f1,Query: loudness management state
+670468685d7f,Zone 2: store to Smart Select 1 to 5
+6809eb0a941d,Query: Zone 3 stereo/mono state
+687ace8d1502,Query: effect level
+69027a17ff96,"Zone 2 channel volume up/down, or set directly in dB"
+69625a813a6e,Query: containment amount state
+6b6319454208,Cursor left key
+6bf3f83ca759,Output to Bluetooth and speakers together
+6bf76c84a899,"If an iPod is assigned to the input, the reply is Z3IPOD"
+6cf184adfb1e,"Effect level, set directly in dB"
+6cf56e026e93,Query: auto lip sync state
+6d4db8add4ba,Set Auro-Matic 3D preset directly: Small
+6d6a20a2356f,"Saturation up or down, or set directly in dB"
+6d707e64a5b0,"Two ASCII digits, 00 to 99; 00 is 0 dB, 10 is -10 dB"
+6dbb5a8d8a57,End remote maintenance mode
+6ed557b6a8d6,"Chroma level up or down, or set directly in dB"
+6ed729d5c732,AUX
+6eec3f10087d,Query: Zone 2 mute state
+6f2f5033ea06,Resolution 1080i (HDMI)
+6faab1cb0cfd,Reply: on-screen display info lines
+6fbc69b76c02,Query: Zone 2 auto standby state
+70b2560cebd1,"Tuner preset up/down, or jump to preset number **"
+70dcba6af5a1,"Shuffle disabled; for Media Server, USB, iPod Direct and Bluetooth"
+710816c5e6d8,Subwoofer output: LFE+Main or LFE
+71cfb70a6939,Query: Z2HPA state
+72382136ff3e,Dialog level adjust set to OFF
+72f7c15c4b54,Front wide left channel
+73785e1b0394,Set dimmer to dark
+738fd1d2452f,Large
+7392341e850e,Top front left channel
+746e79ace8ff,Enter key (play/pause)
+755679aaa714,Top rear left channel
+77d95abc243c,Select iPod/USB input and start iPod Direct playback
+78e17398f4ca,Query: Audyssey LFC state
+7901b8ea15c1,"Two ASCII digits, 00 to 99; 50 is 0 dB"
+7927de7c0586,Switch to the next surround mode
+794b1e5fda53,Pause
+79e3b80aa3dd,Top rear right channel
+79e5892147ad,"Dialog level up or down, or set directly in dB"
+7a046ffd1ac2,Query: Dynamic EQ reference level
+7a2581a12aa3,"Treble up or down, or set directly in dB"
+7b7983b34b8c,Query: main zone auto standby state
+7b8fde3fb6e7,Tactile transducer setup
+7bdbe7f25198,Zone 2 high-pass filter on or off
+7c3094f82ed3,2017 AVR: selects HEOS Music
+7cc30dd62183,INFO key
+7ce21745c9a7,Switch on Zone 2 and select a source
+7d10696a2f89,Resolution auto (HDMI)
+7db68d1d24c8,Audio restorer HI is mode 1
+7db82f74092f,Floor
+7e1c9f3a057f,Audyssey DSX set to OFF
+7e74941ff644,Query: front speaker A/B state
+7f8b208a399a,Front left channel
+7fe504ac18c5,Query: dynamic volume state
+8019b681a106,Query: center image
+80bbdc304c81,OPTION key
+80dba5e3b6d7,Set front speaker selection directly
+819f545f7405,HEOS Music
+81cc9a31ad89,ALPHANUMERIC: sort alphabetically
+8200c13aeefa,Set dialog enhancer directly
+8211d97226dd,Query: PSAUROMODE state
+833af4fb96fe,Query: Zone 2 bass state
+8369bdbd3fb7,Speaker preset 2
+83f08c89788f,"Two ASCII digits, 00 to 99; 01 is 1, 10 is 10"
+83f21dec1f93,"Two ASCII digits, 00 to 99; 00 is 0; usable range 1 to 7 (01 to 07)"
+844fe3910839,Subwoofer on or off
+845e3fa0e6df,Random toggle
+85680d146bdd,Cursor right
+8574c458d8e7,Lock panel buttons and master volume on
+8586069ae89b,Force analog input mode
+85e6acd16d14,"IMAX high-pass filter: set directly to *** Hz; values 040, 060, 080, 090, 100, 110, 120, 150, 180, 200, 250"
+85fee2228451,Component video output set to main zone
+8634fcf22d34,Query: PSIMAX state
+87c80b162ff3,Query: treble level
+88218c25f11a,Normal (4:3) aspect mode
+88483b8d992a,"Select input Online Music, start Favorites playback"
+88b2c95afe2e,Dialog level adjust on
+8934969b562d,Value: 0 down to -10
+8a4f05a22de2,"Value: two ASCII digits, 00 to 99; 00 is 0"
+8a98269a16a1,"IMAX low-pass filter: set directly to *** Hz; values 080, 090, 100, 110, 120, 150, 180, 200, 250"
+8acc8e8ebb7d,Query: PSIMAXAUD state
+8b02d2481436,Zone 3 output mute on or off
+8b7fb3ab2736,Auto lip sync: disabled
+8b93c7aebd0e,BYP.LR: left/right bypass
+8b9b5500c191,Query: Zone 3 Smart Select state
+8ba7f4889b92,Subwoofer 1 channel
+8bfa3852ad39,"Two characters, 00 to 35 (00:01/35:36)"
+8c161ed8f08c,Query: PSPAN state
+8ca2f42de1a8,"Repeat every track; for Media Server, USB, iPod Direct and Bluetooth"
+8cb93f277d19,Selects HD multicast channel
+8d26a8b11a65,Query: trigger output state
+8d416e6f3f17,M-DAX high
+8dc9da1de6af,Query: current input source
+8e2ff997a410,Subwoofer level adjust on
+8e30a058819a,Trigger 1 on or off
+8f81fb6e2fca,Top front right channel
+8ff51c704ccf,Speaker preset 1
+9020724769ee,Query: ECO mode state
+9165b3b62451,Note @7: Japan models only
+91a87359cb4f,Set tuning mode to manual
+91b4eddd5bc8,Trigger 2 on or off
+91e95f8d180f,"Resolution 1080p, 24 Hz"
+92427488d059,"LFE up/down, or set directly in dB"
+924fd72c7916,Restores every channel level to factory default
+92af5bf44801,Band set to FM
+92de74731d0c,Media player
+935ca05ca366,Query: TFHD state
+941736a444c2,Switches power between ON and STANDBY
+943d6c163279,HD Radio (North America models only)
+944600f7027a,Start remote maintenance mode
+949e569cc41c,Component video output: Zone 2
+94ba6829c485,Audyssey DSX on (height)
+94f41ee41969,Internet Radio
+9538f805e281,Receiver accepts 0 to 300
+955dc306099f,Query: tuner mode
+9665726e3ca0,Reference level offset of 15 dB
+97950560fe30,Audyssey set to Reference
+979ec2d30c3f,MEDIA PLAYER
+97f534485133,Reply only covers speakers that are present
+9817cb98af20,Query: Zone 3 channel level
+9873ac15f292,Query: Zone 2 channel level
+991bff13c49d,North America models only (marker @3)
+994f41874154,"Query: Zone 2 state (power, input source, volume)"
+9c565965633e,"Shuffle enabled; for Media Server, USB, iPod Direct and Bluetooth"
+9d0de4617dd6,"Select input NET/USB, start Favorites playback"
+9d2044eadf4a,Query: surround mode
+9d5ecc1a3c31,Subwoofer level adjust set to OFF
+9dd2320f999e,Previous page key
+9e0482f56dbc,Turn dynamic volume off
+9e21b412442f,Picture mode: Stream
+9e3aa8a731e8,Query: Neural:X state
+9f0e5be72798,Skip back key
+9fa0794462f6,Trigger 3 on or off
+9ffdd44fb527,"Query: Zone 4 state (power, input source)"
+a144cc390edc,Select a preset directly (not Bluetooth or USB/iPod)
+a2834b5d0788,Cancels smart select
+a287e68d3c53,Query: sleep timer
+a2a4dde5aac7,Set Zone 4 mode and pick a source; HDMI inputs only
+a39611452b25,Query: dimension state
+a41ab4caa4d5,Zone 3 sleep timer
+a45e27bb2a8a,"Channel volume up or down, or set directly in dB"
+a47aee7935b2,"IMAX low-pass filter; set directly to *** Hz, one of 070, 080, 090, 100, 110, 120, 150, 180, 200, 250"
+a4ccc8ffd203,Headphone EQ on
+a4f469236ae3,Band set to DAB
+a50834e99acd,"Reports band, station names (short and long)"
+a58847786650,Toggle between remote and direct mode (iPod Direct only)
+a58e582eb298,Repeat the current folder
+a637e2671062,"Zone 2 bass up or down, or set directly in dB"
+a6d95efb0530,Query: DRC state
+a77162608123,Query: PSIMAXSWO state
+a807b26a3e97,Front Dolby right channel
+a8673274ea36,Top middle left channel
+a8c29d34175b,Query: speaker output selection
+a900c0ecb5f2,Query: contrast state
+a93c57fb13ce,"Two ASCII digits, 00 to 98; 80 is 0 dB, 00 is minimum"
+aa65e83f8122,Query: Smart Select state
+aae5f6ecc99f,Zone 2 mute (MUON) or unmute (MUOFF)
+aaea0b46cbb8,Audio channel (bilingual): main/sub
+ab9f4d6d04ca,"Repeat off; for media server, USB, iPod direct and Bluetooth"
+ac2139c0bcf1,Set effect on or off directly
+ac94b28d02be,"Audyssey DSX on, Width mode"
+ad344034e6e3,Set resolution to 4K (60/50)
+ae2bf1ac8992,"Reports artist, title, album, genre and programme type"
+ae4e0d27e3d5,Back Dolby left channel
+aec5be6af16b,Back Dolby right channel
+af24456f8881,Reply: RDS station name
+af47ce6cc794,2017 AVR: HEOS Music selected
+af4b0f9f0515,"Dialog control up or down, or set directly in dB"
+af77018b29de,Dimmer set to Dim
+b00f71779164,Range: 0 to 6
+b13a90b5117b,Dynamic range control set to half
+b1585ae4388c,Query: Zone 3 auto standby
+b1c030e585fb,Manual search plus
+b1f577e1b716,Zone 3 high-pass filter on or off
+b234fa362ed5,Query: Auro-Matic 3D strength
+b27977abb2ec,Video processing: automatic
+b27c45c7b2ce,Query: tone control state
+b3b4e21afa38,Range: 0 to 500
+b3cca120cb80,Subwoofer output on or off
+b3cf2baccec7,Store current settings in Zone 3 quick select 1 to 5
+b3f042f3fb66,Range: 1 to 16
+b48b5acb1c89,"Zone 2 volume up or down, or set directly to ** dB"
+b5b48fd6b89c,Video processing mode: Game
+b5df5572fb10,Applies in Direct and Stereo (2ch) modes
+b5ef75760754,Select HDMI monitor output 2
+b62f2aeeda48,Sets the level balance
+b84a06343733,Rear height left channel
+b8797d99f4ad,M-DAX low
+b8a2c395b354,Query: dimmer state
+b9870ea15006,Vertical stretch set to OFF
+b98e707682e0,Next page key
+b98f493a7831,Cursor up
+b9cb73c50715,Resolution 480p/576p
+ba12343ec507,"Stage height up/down, or set directly in dB"
+bb74dd1d97ac,Upgrade ID number appears on the front display
+bb9b46f1dd89,Dimmer off
+bbd45568e206,"Repeat one; for Media Server, USB, iPod Direct and Bluetooth"
+bbe501ad6cda,Surround back channel (SBch 1SP)
+bd1668ece652,Query: vertical stretch state
+bd48db868798,Set tuning mode to auto
+bdd068c0f3f2,Frequency and multicast channel
+bdfeeea51dd3,Front height right channel
+bea3b3e2b218,Set video select mode to off
+bf8897fd8568,M-DAX medium
+c0ed6694c3eb,Bilingual audio channel set to main
+c0ed8dcf8af8,Reference level offset of 5 dB
+c1d249ec4def,"List line: up to 96 UTF-8 bytes, null (_) ends it; a leading flag byte marks playable track (bit 1), folder (bit 2), cursor (bit 4), picture (bit 7)"
+c224a324dfd5,Set DRC directly
+c2d0e91029a9,Query: IMAX subwoofer mode
+c33b4696f9a2,Select the frequency and the HD multicast channel
+c33dd934e15c,Applies while All Zone Stereo mode is active
+c38dacfeff17,"If an iPod is assigned to this input, the reply is Z2IPOD instead"
+c3b414887e43,Bluetooth
+c3bcafe2489e,Turn all-zone stereo off
+c3cb5022e91b,Dimmer: bright
+c419a5224092,IMAX mode setting for IMAX content
+c4625e56c3ee,"Select input Online Music, start iRadio Recent playback"
+c5021465b0dc,Output resolution: 1080p
+c7d1818f802c,Query: brightness
+c83b014e5106,Query: HDMI monitor output
+c84fcc2b6084,Query: PSSPV state
+c947870934bb,Range -10 to +10 (values 40 to 60)
+c9b294f5540e,"Value: two ASCII digits, 00 to 99; 00 is 0 dB"
+cc68c452f96b,Range: 0 to 12
+cc9ca0f291bd,Tuner frequency up or down
+cd6c255601be,Surround height right channel
+ce09b20cc199,Query: graphic EQ state
+cf84f49ce46a,Turns Cinema EQ (HT-EQ) off
+d00d85949cca,Speech
+d05d637260ec,Set band to AM
+d065288c2b06,Query: component video output state
+d0c54c0ed13b,Query: Audyssey DSX state
+d132b830be43,Auto lip sync enabled
+d20104917e51,Query: Zone 3 HPF state
+d404968ea90b,Medium
+d4a8bdef2d3b,Turn video select mode on
+d582ba7925a0,Query: RDS name of the station (Europe and Asia-Pacific models)
+d5e329a5bca8,Query: dialog level state
+d6b4de4946b0,Resolution 8K
+d75494feba66,Resolution: 720p (HDMI)
+d7a50dd535fb,Query: M-DAX state
+d93cc145e9d9,Query: menu state
+d9462c89aa22,Toggle the Channel Level Adjust menu
+d9b7dd436040,"Auro-Matic 3D strength: step up or down, or set a value"
+dac7b3840d62,Query: Zone 2 Smart Select state
+dbaaa613af0a,Switch digital input to auto mode
+dbe89d91c1c3,Receiver accepts 0 to 16
+dc1edbce249d,Front wide right channel
+dcc80d4d4ee9,Audyssey DSX on (wide/height)
+dcfa532b6f6b,"Set auto mode; priority HDMI, then DIGITAL, then ANALOG"
+dd19f9887573,Front
+dd4c4498c4f4,Shuffle albums; iPod Direct only
+dda84b2de9f2,Video processing mode: Movie
+ddc4b3be3336,Graphic EQ off
+dddcaa2cd6f0,"Enhancer: step up or down, or set directly to ** dB"
+dddfbaa8422e,Set tuning mode to auto HD
+def6dcb1a0d5,Picture mode set to Custom
+dfd28e33c7c8,Main zone power on or off
+e0ae0eba7618,"Value: two ASCII digits, 44 to 56; 50 is 0"
+e1463266628a,Zone 3 channel mode setting
+e15321aa9c11,CBL/SAT
+e1bc9c36cc38,Query: Zone 3 sleep state
+e1bf5ca36316,Switch to the previous surround mode
+e1c30c3416c8,Query: noise reduction state
+e1f39a7fbb76,Store to Smart Select 1 to 5
+e3d40d3388ca,Aspect set to Full (16:9)
+e3e892c49cce,Media player
+e3fa33e1de82,Query: Zone 2 quick select
+e4a6ac3a77a2,Analog tuner: manual tuning
+e694b2bb8d07,Surround height left channel
+e699167ffedc,Selects the input source
+e6bfa46651de,"Stores a preset (not for Bluetooth, USB/iPod)"
+e72cf49e1eec,M-DAX set to Off
+e7a558f4b99e,Range 0 to 7
+e7aba2fbb2e3,Surround left channel
+e82e1867ef25,Bilingual audio channel set to main plus sub
+e87f0855123a,"Center image up or down, or set directly in dB"
+e94019d08830,Restorer LOW is mode 3
+e97e8ab96093,Cancel Zone 3 mode (Zone 3 follows the main zone source)
+eab499c87068,Multiplex: sorted by frequency
+eac1e8cbb257,Audio channel (bilingual): SUB
+ead2c03cdd84,Selects Quick Select 1 to 5
+eb6ebba28e10,Query: volume of all channels
+ec73e5852275,Turn Audyssey LFC on
+ec7d48eb9b90,Range: -6 to +6 (values 44 to 56)
+ecabb422c115,"Stage width up or down, or set directly in dB"
+ed18a7705564,Resolution: 1080p at 24 Hz (HDMI)
+edfe3848e325,Set audio restorer mode directly
+ee1194b97b19,Query: Zone 3 treble
+ee33c5cfb073,Height and Floor
+eec239b42887,Store current settings in quick select 1 to 5
+eec4ec4d3e91,Query: PSRSZ state
+eec775af40a1,"Brightness: step up or down, or set directly to *** dB"
+ef08339ea353,Select HDMI monitor out 1
+ef8c4dc410de,Set noise reduction level directly
+efa0f25e5980,Parameter setting
+efc129fb3553,Sets ECO mode
+eff6de147b93,Recalls Smart Select 1 to 5
+f02da5ce4ba0,Available when Additional Source is on
+f073784b920f,Query: Zone 2 treble
+f0ca015ff24d,Selects the surround mode
+f0ff7a91cefc,"Value: two ASCII digits, 00 or 38 to 62; 50 is 0 dB"
+f17079ac0164,Query: subwoofer level
+f20814cdf00d,"Value: L12 to L01, 0, or R1 to R12"
+f2677ea2d25a,Resolution 4K 60/50 (HDMI)
+f28e164540b7,"Three ASCII digits, 000 to 999; 000 is 0 ms, 200 is 200 ms"
+f2af9a68c25b,"Two ASCII digits, 00 to 12; 00 is 0"
+f2b72b80fb72,Enter key
+f2dbcd4c6b35,Change the dimmer level
+f3599f4e8379,"Two ASCII digits, 44 to 56; 50 is 0 (range -6 to +6)"
+f383968d2a76,Set HDMI resolution to 480p/576p
+f44f624efa16,"Delay: step up or down, or set directly to *** dB"
+f49a251ad94d,"Master volume up or down, or set directly in dB"
+f6ecb6101fa4,Set room size directly
+f75f407152fc,Query: dialog enhancer state
+f76a5b738746,"Query: Zone 3 state (power, input source, volume)"
+f7ad1de1fe40,"Zone 2 treble up/down, or set directly in dB"
+f7b41bb1b1a9,Picture mode: ISF Day
+fa079987f69e,Query: audio restorer state
+fa1865c7fc9a,Query: Zone 2 sleep timer state
+fb7d138985e7,Front height left channel
+fbb564f405f1,Return / back
+fcb0b555b3e9,Forces digital input to PCM mode
+fccb3affe1d2,Net audio preset name (UTF-8)
+fdb419b15a56,Query: audio decode state
+fe760df817ab,Subwoofer 3 channel
+fe76589d03d9,IMAX audio setting: auto or manual
+ff000f438e7d,Top middle right channel
+ff07453a293e,Auro-3D mode: channel expansion
