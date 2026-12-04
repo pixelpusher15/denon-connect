@@ -58,9 +58,22 @@ def db_to_volume(db: float) -> str:
     return _encode_half_steps(raw)
 
 
+# Home Assistant's volume level is the 0..98 value over 100, as in the
+# official integration: -22 dB is 0.58 (docs/PARITY.md, [LIVE-D]). The top,
+# +18 dB, is 0.98, so automations moved from the official integration keep
+# their values.
+LEVEL_SCALE = 100
+
+
 def volume_to_level(value: str) -> float:
-    """Return volume as 0..1 relative to the 0..98 scale, the official mapping."""
-    return _decode_half_steps(value) / VOLUME_MAX
+    """Return volume as Home Assistant's level: the 0..98 value over 100."""
+    return _decode_half_steps(value) / LEVEL_SCALE
+
+
+def level_to_volume_db(level: float) -> float:
+    """Return the volume in dB for a level, in 0.5 dB steps, capped at +18 dB."""
+    raw = min(max(round(level * LEVEL_SCALE * 2) / 2, 0.0), float(VOLUME_MAX))
+    return raw - VOLUME_ZERO
 
 
 def level_to_db(value: str) -> float:

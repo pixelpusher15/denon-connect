@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import DenonConfigEntry, DenonRuntimeData
 from .const import DOMAIN
 from .entity import DenonEntity
-from .pydenonconnect.protocol import VOLUME_MAX, VOLUME_ZERO, volume_to_level
+from .pydenonconnect.protocol import LEVEL_SCALE, level_to_volume_db, volume_to_level
 
 PARALLEL_UPDATES = 1
 
@@ -47,8 +47,8 @@ class DenonMediaPlayer(DenonEntity, MediaPlayerEntity):
         | MediaPlayerEntityFeature.VOLUME_MUTE
         | MediaPlayerEntityFeature.SELECT_SOURCE
     )
-    # One receiver step is 0.5 dB on the 0 to 98 scale.
-    _attr_volume_step = 0.5 / VOLUME_MAX
+    # One receiver step is 0.5 dB, which is 0.005 of the level scale.
+    _attr_volume_step = 0.5 / LEVEL_SCALE
     codes = frozenset({"ZM", "PW", "MV", "MU", "SI", "SSFUN", "SSSOD", "MS"})
 
     def __init__(self, data: DenonRuntimeData) -> None:
@@ -113,9 +113,7 @@ class DenonMediaPlayer(DenonEntity, MediaPlayerEntity):
         await self._command(self._receiver.set_value("MVDOWN", "MV"))
 
     async def async_set_volume_level(self, volume: float) -> None:
-        # The official mapping: level is relative to the 0 to 98 scale, in 0.5 steps.
-        db = round(volume * VOLUME_MAX * 2) / 2 - VOLUME_ZERO
-        await self._command(self._receiver.set_volume_db(db))
+        await self._command(self._receiver.set_volume_db(level_to_volume_db(volume)))
 
     async def async_mute_volume(self, mute: bool) -> None:
         await self._command(self._receiver.set_mute(mute))

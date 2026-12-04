@@ -22,10 +22,11 @@ from .pydenonconnect import (
     Zone,
     available_settings,
 )
-from .pydenonconnect.settings import setting_for_key
+from .pydenonconnect.settings import NUMBERS, SELECTS, SWITCHES, setting_for_key
 
 CHANNEL_KEY = "channel_level_"
 SETTING_DOMAINS = frozenset({Platform.NUMBER, Platform.SELECT, Platform.SWITCH})
+SETTING_CODES = frozenset({s.code for s in (*SWITCHES, *SELECTS, *NUMBERS)} | {"CV", "TR"})
 
 
 class DenonEntity(Entity):
@@ -81,10 +82,20 @@ class DenonEntity(Entity):
         try:
             return await call
         except SettingBlockedError as error:
-            raise ServiceValidationError(
+            # Refused before sending: the request can't apply now. Ignored
+            # after sending: the receiver's side, with the likely reason.
+            failure = HomeAssistantError if error.command else ServiceValidationError
+            raise failure(
                 translation_domain=DOMAIN,
                 translation_key=error.reason,
                 translation_placeholders={"command": error.command or ""},
+            ) from error
+        except (ValueError, TypeError) as error:
+            # Off the setting's steps, or an option that changed meanwhile.
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_value",
+                translation_placeholders={"detail": str(error)},
             ) from error
         except CommandTimeoutError as error:
             raise HomeAssistantError(
@@ -99,8 +110,8 @@ class DenonEntity(Entity):
 
 
 def device_key(data: DenonRuntimeData) -> str:
-    """The prefix of every unique ID: the MAC address, else the serial or host."""
-    return data.info.unique_id or data.host
+    """The prefix of every unique ID: the config entry's unique ID."""
+    return data.device_id
 
 
 def settings_for_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> list[Setting]:
@@ -137,15 +148,21 @@ def setup_settings[S: Setting](
 
     @callback
     def add(settings: list[Setting]) -> None:
+        if data.unloading:
+            return
         new = [s for s in settings if isinstance(s, kind) and s.key not in added]
         if new:
             added.update(setting.key for setting in new)
             async_add_entities(make(data, setting) for setting in new)
 
+    @callback
+    def changed(changes: list[Change]) -> None:
+        # Only a code a setting is read from can make a new one appear.
+        if any(change.code in SETTING_CODES for change in changes):
+            add(available_settings(data.receiver.state))
+
     add(settings_for_entry(hass, entry))
-    entry.async_on_unload(
-        data.receiver.add_listener(lambda _changes: add(available_settings(data.receiver.state)))
-    )
+    entry.async_on_unload(data.receiver.add_listener(changed))
 
 
 class DenonSettingEntity(DenonEntity):

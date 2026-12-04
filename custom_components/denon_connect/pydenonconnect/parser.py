@@ -253,6 +253,9 @@ def _op_key(code: str, rest: str) -> str:
 def _parse_zone(line: str) -> Event:
     zone = Zone.ZONE2 if line.startswith("Z2") else Zone.ZONE3
     rest = line[2:]
+    if rest == "CVEND":
+        # Zone channel levels are a map with no list end; nothing to store.
+        return Event(line, zone, None, "", line, Kind.SCALAR)
     for sub in sorted(ZONE_CODES, key=len, reverse=True):
         if rest.startswith(sub):
             code = ZONE_CODES[sub]
@@ -260,9 +263,10 @@ def _parse_zone(line: str) -> Event:
             return _build(line, zone, code, kind, rest[len(sub) :])
     if rest in ("ON", "OFF"):
         return Event(line, zone, "ZM", "", rest, Kind.SCALAR)
-    if rest.isdigit():
+    if rest.isascii() and rest.isdigit():
         return Event(line, zone, "MV", "", rest, Kind.SCALAR)
-    if rest.startswith("MVMAX") or rest == "?":
+    if rest.startswith("MVMAX") or rest == "?" or " " in rest or not rest:
+        # Source names have no spaces, so "Z2PSDIL ON" is an unknown subcommand.
         return Event(line, zone, None, "", line, Kind.SCALAR)
     return Event(line, zone, "SI", "", rest, Kind.SCALAR)
 

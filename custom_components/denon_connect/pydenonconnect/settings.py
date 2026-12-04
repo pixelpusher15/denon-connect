@@ -192,22 +192,35 @@ class NumberSetting(Setting):
     step: float = 1.0
     unit: str = ""
     codec: Codec = field(default_factory=lambda: digits(2))
+    # Coarser steps above a point: ((above, step), ...). Delay time moves in
+    # 3 ms steps to 60 ms and 10 ms above (FY23 sheet, X3700H Deviceinfo.xml).
+    coarse: tuple[tuple[float, float], ...] = ()
 
     def read(self, state: State) -> float | None:
+        """The value, or None if unknown or outside the range.
+
+        Outside the range means "doesn't apply now": effect level reads 00
+        outside its sound modes, and a subwoofer level of 00 means off.
+        """
         value = self.raw(state)
         if value is None:
             return None
         try:
-            return self.codec.decode(value)
+            number = self.codec.decode(value)
         except ValueError:
             return None
+        return number if self.minimum <= number <= self.maximum else None
 
     def encode(self, number: float) -> str:
         if not self.minimum <= number <= self.maximum:
             raise ValueError(f"{self.key} must be {self.minimum} to {self.maximum}, not {number}")
-        steps = (number - self.minimum) / self.step
+        start, step = self.minimum, self.step
+        for above, coarse_step in self.coarse:
+            if number > above:
+                start, step = above, coarse_step
+        steps = (number - start) / step
         if abs(steps - round(steps)) > 1e-6:
-            raise ValueError(f"{self.key} moves in steps of {self.step}, so {number} isn't valid")
+            raise ValueError(f"{self.key} moves in steps of {step}, so {number} isn't valid")
         return self.codec.encode(number)
 
 
@@ -475,7 +488,7 @@ SELECTS: tuple[SelectSetting, ...] = (
         key="effect_speakers",
         code="PSSP",
         command="PSSP:",
-        options={"FL": "floor", "HF": "height_and_floor", "FR": "front"},
+        options={"FL": "floor", "HF": "height_and_floor"},
     ),
     SelectSetting(
         key="imax",
@@ -494,15 +507,13 @@ SELECTS: tuple[SelectSetting, ...] = (
         key="imax_high_pass",
         code="PSIMAXHPF",
         command="PSIMAXHPF ",
-        options=_hertz(
-            "040", "060", "070", "080", "090", "100", "110", "120", "150", "180", "200", "250"
-        ),
+        options=_hertz("040", "060", "080", "090", "100", "110", "120", "150", "180", "200", "250"),
     ),
     SelectSetting(
         key="imax_low_pass",
         code="PSIMAXLPF",
         command="PSIMAXLPF ",
-        options=_hertz("070", "080", "090", "100", "110", "120", "150", "180", "200", "250"),
+        options=_hertz("080", "090", "100", "110", "120", "150", "180", "200", "250"),
     ),
     SelectSetting(
         key="picture_mode",
@@ -680,6 +691,8 @@ NUMBERS: tuple[NumberSetting, ...] = (
         command="PSDEL ",
         minimum=0,
         maximum=300,
+        step=3,
+        coarse=((60, 10),),
         unit="ms",
         codec=digits(3),
         gate=_needs_mode(DELAY_TIME_MODE, "MATRIX"),

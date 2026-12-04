@@ -29,7 +29,7 @@ CATALOG = ROOT / "docs" / "protocol" / "catalog.csv"
 PROTOCOL = ROOT / "docs" / "PROTOCOL.md"
 OUT = ROOT / "local" / "captures"
 
-QUERY = re.compile(r"^[A-Z0-9][A-Z0-9 :.+/\-]*\?$")
+QUERY = re.compile(r"[A-Z0-9][A-Z0-9 :.+/\-]*\?")
 HTTP_FILES = {
     "deviceinfo.xml": "http://{host}:8080/goform/Deviceinfo.xml",
     "aios_device.xml": "http://{host}:60006/upnp/desc/aios_device/aios_device.xml",
@@ -48,7 +48,7 @@ def load_queries() -> list[str]:
     queries = []
     for query in found:
         query = query.strip()
-        if QUERY.match(query) and query not in queries:
+        if QUERY.fullmatch(query) and query not in queries:
             queries.append(query)
     return queries
 
@@ -112,7 +112,7 @@ async def send_all(
     await asyncio.sleep(2)  # Unsolicited lines first.
     results = []
     for query in queries:
-        if not QUERY.match(query):  # Never send anything that isn't a query.
+        if not QUERY.fullmatch(query):  # Never send anything that isn't a query.
             raise RuntimeError(f"refusing to send {query!r}")
         sent_at = len(capture.lines)
         capture.record("tx", query)

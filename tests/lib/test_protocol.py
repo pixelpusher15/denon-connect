@@ -17,8 +17,14 @@ def test_volume_keeps_half_steps() -> None:
     assert protocol.db_to_volume(-30.5) == "495"
 
 
-def test_volume_level_uses_the_0_to_98_scale() -> None:
-    assert protocol.volume_to_level("58") == pytest.approx(58 / 98)
+def test_volume_level_matches_the_official_integration() -> None:
+    # -22 dB is 0.58 in the official integration (docs/PARITY.md).
+    assert protocol.volume_to_level("58") == pytest.approx(0.58)
+    assert protocol.volume_to_level("98") == pytest.approx(0.98)
+    assert protocol.level_to_volume_db(0.58) == -22.0
+    assert protocol.level_to_volume_db(0.585) == -21.5
+    assert protocol.level_to_volume_db(1.0) == 18.0  # capped at the top
+    assert protocol.level_to_volume_db(-0.1) == -80.0
 
 
 @pytest.mark.parametrize("db", [-80.5, 18.5, -30.25])

@@ -11,7 +11,19 @@ from homeassistant.core import HomeAssistant
 
 from . import DenonConfigEntry
 
-TO_REDACT = {CONF_HOST, "mac", "serial", "friendly_name", "unique_id"}
+# Identity, and names the owner chose: renamed sources (SSFUN), quick select
+# names (SSQSNZMA) and lines the parser didn't recognise, which could hold any
+# of these.
+TO_REDACT = {
+    CONF_HOST,
+    "mac",
+    "serial",
+    "friendly_name",
+    "unique_id",
+    "SSFUN",
+    "SSQSNZMA",
+    "unknown_lines",
+}
 
 
 async def async_get_config_entry_diagnostics(

@@ -50,7 +50,7 @@ Apply these in order to every command in `docs/protocol/catalog.csv`.
 5. **Enabled by default:** only for an everyday receiver-wide or zone-wide setting, or a read-only value most people look at. Disable per-channel families, install-time settings, debug values and anything that changes more than once every few seconds.
 6. **Device info, not sensors:** model, firmware, serial and MAC go in device info.
 7. **Attribute or entity:** use an entity for anything that changes on its own, or that people will graph or automate on. Lists, and text over 255 characters, go in attributes, diagnostics or action responses.
-8. **Families follow the setup:** create channel entities from the channels the receiver reports, not the protocol maximum. This is how Subwoofer 2 appears. Speaker presets can report fewer channels (one preset on the test unit has one subwoofer instead of two): keep an entity once any preset reports its channel, and show it as unknown while the active preset lacks that channel. Deleting and recreating it on every preset switch would break dashboards and history.
+8. **Families follow the setup:** create channel entities from the channels the receiver reports, not the protocol maximum. This is how Subwoofer 2 appears. What the receiver reports changes with its state: one preset on the test unit has one subwoofer instead of two, `CV` lists only the channels the input signal is playing, and a busy or sleeping receiver leaves some queries unanswered. Keep an entity once the receiver has reported its setting (the integration reads them back from the entity registry), add entities for settings that appear later, and show unknown while the setting isn't reported. Deleting and recreating it on every change would break dashboards and history.
 
 ## Settings that apply only in some states
 
@@ -58,7 +58,7 @@ Some settings are ignored in certain states, such as Dynamic EQ on a preset with
 
 - The entity keeps existing and stays available. It's never created and removed as the state changes.
 - It shows the receiver's last reported value, or unknown if there is none.
-- Setting it raises a translated `ServiceValidationError` that says why, when the known rule says it can't apply or the echo never arrives.
+- Setting it raises a translated error that says why. When a known rule (`docs/PROTOCOL.md` section 7) says it can't apply, the change isn't sent and it raises `ServiceValidationError` with the reason. When the receiver ignores a change after it's sent, it raises `HomeAssistantError` with the likely reason if one is known, else `not_confirmed`. A value off the setting's steps or range raises `ServiceValidationError` with `invalid_value`.
 - The condition is exposed as its own entity, such as `binary_sensor.audyssey_calibrated`, so a dashboard can grey out a control without guessing.
 - `unavailable` means only that the connection is down. Going unavailable on a mode change would leave gaps in history and fire automations for no reason.
 - Standby isn't a lost connection. The receiver answers nearly every query in standby, so settings stay available with real values while it's off, and only the media player shows off. Signal sensors read unknown when there is no signal.

@@ -43,7 +43,7 @@ async def test_state_from_recording(hass: HomeAssistant, entry: MockConfigEntry)
     state = hass.states.get(ENTITY)
     assert state is not None
     assert state.state == STATE_ON
-    assert state.attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(26 / 98)
+    assert state.attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(26 / 100)
     assert state.attributes[ATTR_MEDIA_VOLUME_MUTED] is False
     assert state.attributes[ATTR_INPUT_SOURCE] == "Renamed SAT/CBL"
     sources = state.attributes[ATTR_INPUT_SOURCE_LIST]
@@ -64,9 +64,9 @@ async def test_mute(hass: HomeAssistant, entry: MockConfigEntry, fake: FakeRecei
 async def test_volume_set_keeps_half_steps(
     hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
 ) -> None:
-    await call(hass, SERVICE_VOLUME_SET, volume_level=49.5 / 98)
+    await call(hass, SERVICE_VOLUME_SET, volume_level=49.5 / 100)
     assert fake.received[-1] == "MV495"
-    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(49.5 / 98)
+    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(49.5 / 100)
 
 
 async def test_volume_steps(
@@ -74,7 +74,7 @@ async def test_volume_steps(
 ) -> None:
     await call(hass, SERVICE_VOLUME_UP)
     assert fake.received[-1] == "MVUP"
-    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(26.5 / 98)
+    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(26.5 / 100)
     await call(hass, SERVICE_VOLUME_DOWN)
     assert fake.received[-1] == "MVDOWN"
 
@@ -116,3 +116,17 @@ async def test_unavailable_only_while_disconnected(
     await asyncio.wait_for(entry.runtime_data.receiver.synced.wait(), timeout=10)
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY).state == STATE_ON
+
+
+async def test_changes_from_the_receiver_update_the_player(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    # Someone turns the volume up on the remote.
+    seen = asyncio.Event()
+    entry.runtime_data.receiver.add_listener(
+        lambda changes: seen.set() if any(c.code == "MV" for c in changes) else None
+    )
+    fake.push("MV30")
+    await asyncio.wait_for(seen.wait(), timeout=5)
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(0.30)

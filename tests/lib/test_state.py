@@ -75,3 +75,13 @@ def test_unknown_lines_are_kept_for_diagnostics() -> None:
     state = State()
     assert state.apply(parse("XYZZY 1")) == []
     assert list(state.unknown_lines) == ["XYZZY 1"]
+
+
+def test_snapshot_is_plain_data() -> None:
+    state = State()
+    for line in ("MV26", "CVFL 50", "CVEND", "XYZ unknown"):
+        state.apply(parse(line))
+    snapshot = state.snapshot()
+    assert snapshot["zones"]["main"]["MV"] == "26"  # type: ignore[index]
+    assert snapshot["zones"]["main"]["CV"] == {"FL": "50"}  # type: ignore[index]
+    assert snapshot["unknown_lines"] == ["XYZ unknown"]

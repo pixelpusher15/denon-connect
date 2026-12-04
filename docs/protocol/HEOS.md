@@ -1,8 +1,8 @@
 # HEOS CLI protocol: reference for Denon Connect
 
-Source: *HEOS CLI Protocol Specification*, version 1.17 (Denon, Oct 2021), kept in `docs/specs/heos-cli-protocol-1.17.pdf`. This page paraphrases it; the PDF is the authority. Nothing here has been checked against a real receiver yet. Where the spec is silent, this page says so rather than guessing, and anything that comes from outside the spec is labelled.
+Source: *HEOS CLI Protocol Specification*, version 1.17 (Denon, Oct 2021), kept in `docs/specs/heos-cli-protocol-1.17.pdf`. This page paraphrases it; the PDF is the authority. Sections 1 to 6 describe the spec only; what a read-only check on an AVR-X3700H found is in the live check at the end. Where the spec is silent, this page says so rather than guessing, and anything that comes from outside the spec is labelled.
 
-Why this matters: Denon's FY21 and later AVR documents send network operations (the old telnet `NS***` commands) to the HEOS CLI. `docs/SPEC.md` leaves open whether Denon Connect needs a small HEOS client for now-playing and transport on network sources. Grouping and browsing stay out of scope (the core HEOS and Music Assistant integrations own them).
+Why this matters: Denon's FY21 and later AVR documents send network operations (the old telnet `NS***` commands) to the HEOS CLI. `docs/SPEC.md` settles on a small HEOS client for now-playing and transport on network sources (milestone 4). Grouping and browsing stay out of scope (the core HEOS and Music Assistant integrations own them).
 
 ## 1. Transport
 
@@ -47,9 +47,9 @@ Why this matters: Denon's FY21 and later AVR documents send network operations (
 | --- | --- |
 | What a pid is | The id every `player/` command takes. It is "unique" and only learned by calling `player/get_players` after connecting. The spec shows no way to compute it. |
 | Lookup | `heos://player/get_players` returns every player in the HEOS system, not only the one connected to. Per player: `name`, `pid`, `model`, `version`, `network` (`wired`, `wifi`, `unknown`), `lineout` (1 variable, 2 fixed), `control` (only when lineout is fixed), `serial` (only when the device has a valid one; added in spec 1.10), and `gid` (only when the player is in a group). |
-| No IP field | The spec lists no IP address in the player record. So pid cannot be matched by IP directly. |
+| No IP field | The spec lists no IP address in the player record. The X3700H's record has an `ip` field anyway (live check below). |
 | Matching options | (a) Connect to the receiver's own IP and, if only one player is returned, use it. (b) If several players are returned (a multi-room system), match on `serial`, then `model`, then `name`. |
-| Serial relation | **Unclear.** The spec does not say whether `serial` equals the serial reported by the receiver's UPnP description (see `docs/SPEC.md`), its MAC, or something else. Do not assume a match until compared on the X3700H. |
+| Serial relation | The spec does not say whether `serial` equals the serial reported by the receiver's UPnP description (see `docs/SPEC.md`), its MAC, or something else. On the X3700H it equals the UPnP serial (live check below). |
 | Name relation | **Unclear.** `name` is the HEOS friendly name, which the HEOS app sets. The spec does not say it equals the friendly name in the receiver's HTTP or telnet data. |
 | Stability | The spec does not say whether a pid survives reboot, firmware update or a HEOS re-setup. Store the serial as the identity and re-resolve the pid on every connection. |
 | Players changed | Event `event/players_changed` signals the player list changed; re-run `get_players`. |
@@ -170,7 +170,7 @@ Also defined but outside our needs: `event/groups_changed` (the spec's own revis
 
 ## 6. Recommendation (the author's, not the spec's)
 
-**Decision gate first.** Per `docs/SPEC.md`, check whether `NSE` lines arrive on the X3700H. The HEOS route is only worth building if they do not, or if they lack fields we want (artwork, progress, transport).
+**Decision gate first.** Per `docs/SPEC.md`, check whether `NSE` lines arrive on the X3700H. The HEOS route is only worth building if they do not, or if they lack fields we want (artwork, progress, transport). Done: none arrived in 80 s of Spotify (`docs/PROTOCOL.md` section 6), so the HEOS route is chosen. `NSE` was never queried.
 
 **What a minimal client needs**
 
@@ -195,7 +195,7 @@ Also defined but outside our needs: `event/groups_changed` (the spec's own revis
 | Shared CLI with the core HEOS integration | Up to 32 sockets are allowed, so a second connection should not be refused. The risk is not the limit but duplication: two integrations will each create a media player for the same receiver, and both can send transport commands. Account events (`user_changed`) and sign-in state are system-wide in effect; never touch them. |
 | Duplicate entities | Expose now-playing as attributes and transport on the one Denon Connect `media_player`, and tell users in the README that the HEOS integration's entity is separate. Do not try to merge them. |
 | Dormant CLI and start-up burst | Early commands may fail; expect a burst of events on connect. Retry `get_players` with a short backoff. |
-| Identity ambiguity | pid-to-receiver matching rests on `serial`/`name`/`model` and the spec does not say how they relate to our telnet and HTTP identifiers. |
+| Identity ambiguity | The spec does not say how `serial`/`name`/`model` relate to our telnet and HTTP identifiers. On the X3700H `serial` matches the UPnP serial (live check below). |
 | Source mismatch | On a non-network input, now-playing may be empty or stale. Gate the HEOS data on the telnet source being a network source (`NET`, `USB`, `IRADIO`, `SERVER`, `FAVORITES`, `HEOS`, `BT` etc. per the telnet tables). |
 | Unbounded event stream | Events for every player in the HEOS system arrive on the connection; filter by our pid. Progress events could be frequent, so rate-limit state writes. |
 | Spec gaps | No timeouts, no throttle rule, no encoding statement, no value list for `get_play_state`. Do not rely on any of them being safe. |
@@ -230,4 +230,4 @@ Queries only, plus `register_for_change_events`, on firmware 3.139.175 \[LIVE-A\
 | Switching to `NET` | **Resumes playback** of the last track: `player_state_changed` to `play`, `player_now_playing_changed`, and a progress event with `duration` in milliseconds. Switching away sends `stop` and volume 0. Selecting the network input from Home Assistant will restart whatever played last. |
 | Events | None arrive until `register_for_change_events?enable=on`. With it, input changes produced the events above within about a second. |
 
-Items 4, 6, 7, 9, 10, 11 and 12 of the list above are still open.
+Items 1 and 2 are done (for `NSE`, only by listening: `docs/PROTOCOL.md` section 6). Items 5 and 8 are partly done: now-playing was read on Spotify and on a non-network input, but not on USB or Bluetooth; volume was compared, but not whether a HEOS set shows up on telnet or what a fixed `lineout` does. Items 3 (pid after a reboot), 4, 6, 7, 9, 10, 11 and 12 are still open.

@@ -22,9 +22,16 @@ async def test_diagnostics_redact_identity(hass: HomeAssistant, entry: MockConfi
     assert "DynamicEq" in result["device"]["capabilities"]
     assert result["connected"] is True
     assert result["state"]["zones"]["main"]["MV"] == "26"
+    assert result["device"]["friendly_name"] == "**REDACTED**"
+    # Names the owner chose, and lines that could hold anything.
+    main = result["state"]["zones"]["main"]
+    assert main["SSFUN"] == "**REDACTED**"
+    assert main["SSQSNZMA"] == "**REDACTED**"
+    assert result["state"]["unknown_lines"] == "**REDACTED**"
     text = json.dumps(result)
     assert "02:00:00:00:00:01" not in text
     assert "192.0.2.10" not in text
+    assert "Renamed" not in text
 
 
 def test_translations_match_strings() -> None:

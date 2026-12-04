@@ -21,7 +21,7 @@ Tags as in `docs/PROTOCOL.md`: `[LIVE-A]` verified live on a test AVR-X3700H, `[
 | Turn on/off | `ZMON`/`ZMOFF` (PWON/PWSTANDBY if DeviceZones = 1) | `ZMON`/`ZMOFF` | `ZM` \[S23 5/15\] | Neither waits 1 s after PWON \[S23 4/15 J\] |
 | System power (all zones) | — | — (tracked internally `system_power`) | `PW` | Gap: no PW entity |
 | Main power switch | — | `switch.…_main_power` (config) | `ZM` | Duplicates media player |
-| Volume level | `volume_level` = (dB+80)/100 → 0.58 at −22 dB; set: dB = level×100−80, capped +18 | `volume_level` = raw/ceiling, ceiling = MVMAX (76) → 0.763 at −22 dB; set rounds to 0.5 | `MV`, `MVMAX` \[S23 4/15 I\] | **Official telnet setter `MV{int(dB+80):02d}` truncates half-steps** \[LIB volume.py\]. The two scales differ: 0.58 vs 0.763 for the same volume \[LIVE-D\] |
+| Volume level | `volume_level` = (dB+80)/100 → 0.58 at −22 dB; set: dB = level×100−80, capped +18 | `volume_level` = raw/ceiling, ceiling = MVMAX (76) → 0.763 at −22 dB; set rounds to 0.5 | `MV`, `MVMAX` \[S23 4/15 I\] | **Official telnet setter `MV{int(dB+80):02d}` truncates half-steps** \[LIB volume.py\]. The two scales differ: 0.58 vs 0.763 for the same volume \[LIVE-D\]. Denon Connect matches the official mapping (`LEVEL_SCALE` in `protocol.py`), with half steps |
 | Volume in dB | — | `sensor.…_volume` (dB, measurement, no category) | `MV` | Read-only; no dB setter entity in either |
 | Volume step | `MVUP`/`MVDOWN` | `MVUP`/`MVDOWN` | `MV` | Step size set on receiver |
 | Mute | `is_volume_muted`, `MUON/OFF` | `is_volume_muted` + `switch.…_main_mute` (config) | `MU` |  |
@@ -85,7 +85,7 @@ Tags as in `docs/PROTOCOL.md`: `[LIVE-A]` verified live on a test AVR-X3700H, `[
 
 | Capability | Official denonavr | denon\_avr custom | Protocol source | Notes |
 | --- | --- | --- | --- | --- |
-| Dynamic EQ | attribute `dynamic_eq`; service `set_dynamic_eq` | `switch.…_audio_dynamic_eq` (config) | `PSDYNEQ` | Ignored on a preset with no Audyssey calibration \[LIVE-A\]; neither confirms by echo |
+| Dynamic EQ | attribute `dynamic_eq`; service `set_dynamic_eq` | `switch.…_audio_dynamic_eq` (config) | `PSDYNEQ` | Ignored on a preset with no Audyssey calibration \[LIVE-A\], but needs a recheck: Dynamic EQ is also ignored in Direct and with MultEQ Off (docs/PROTOCOL.md section 7); neither confirms by echo |
 | MultEQ | — (lib only) | `select.…_audio_multeq` (options Audyssey/Byp.Lr/Flat/Manual/Off, config) | `PSMULTEQ:` | Deviceinfo labels (4) ≠ profile values (5) so humanised wire tokens are shown; `MANUAL` unverified |
 | Reference level offset | — | `select.…_audio_reference_level_offset` | `PSREFLEV` |  |
 | Dynamic volume | — | `select.…_audio_dynamic_volume` | `PSDYNVOL` |  |
@@ -179,7 +179,7 @@ Tags as in `docs/PROTOCOL.md`: `[LIVE-A]` verified live on a test AVR-X3700H, `[
 | Volume limit | — | `select.…_volume_limit` (`unknown` when the reported value isn't an option; Off/−20/−10/0 dB) | `SSVCTZMALIM` | Receiver reports `76`, not in option set \[LIVE-D\] |
 | Muting level | — | `select.…_muting_level` | `SSVCTZMAMLV` |  |
 | Auto standby | — (lib only) | — | `STBY` | Gap |
-| Triggers | — (lib only) | — | `TR1`, `TR2` | Gap |
+| Triggers | — (lib only) | — | `TR1`, `TR2` | Gap. The X3700H reports only `TR1` \[CAP\] |
 | Bluetooth transmitter | — (lib only) | — | `BTTX` | Gap |
 | Panel / remote lock | — (lib only) | — | `SYPANEL`, `SYREMOTE` | Gap |
 | Menu / cursor remote | — (lib only; `get_command` can tunnel) | — | `MN*` | Gap (remote entity) |
@@ -188,7 +188,7 @@ Tags as in `docs/PROTOCOL.md`: `[LIVE-A]` verified live on a test AVR-X3700H, `[
 
 | Capability | Official denonavr | denon\_avr custom | Protocol source | Notes |
 | --- | --- | --- | --- | --- |
-| Title / artist / album | `media_title`, `media_artist`, `media_album_name` (falls back to tuner frequency/band/station) | `media_title`, `media_artist`, `media_album_name` while HEOS active | Official: telnet `NSE` polled every 5 s while source ∈ {HEOS Music, Bluetooth, NET}; HTTP NetAudio status skipped for avr-x-2016. Custom: HEOS CLI 1255 | NSE support on X3700H unverified; S23 says NS ops use HEOS CLI |
+| Title / artist / album | `media_title`, `media_artist`, `media_album_name` (falls back to tuner frequency/band/station) | `media_title`, `media_artist`, `media_album_name` while HEOS active | Official: telnet `NSE` polled every 5 s while source ∈ {HEOS Music, Bluetooth, NET}; HTTP NetAudio status skipped for avr-x-2016. Custom: HEOS CLI 1255 | No `NS` or `NSE` line seen in 80 s of Spotify on the X3700H, but `NSE` was never queried, so NSE support is still unverified; S23 says NS ops use HEOS CLI |
 | Album art | `media_image_url` = `http://<host>:8080/NetAudio/art.asp-jpg?<hash>` (tested once; disabled after HTTP error) | `media_image_url` = HEOS `image_url` | HTTP / HEOS | Custom doc: goform now-playing returns 403 on HEOS-era firmware (unverified here) |
 | Play / pause / stop | telnet `NS9A` / `NS9B` / `NS9C` (only for net sources) | HEOS `set_play_state` (no-op until a pid is known) | NS / HEOS |  |
 | Next / previous | HTTP POST `/NetAudio/index.put.asp` CurDown/CurUp | HEOS `play_next` / `play_previous` | HTTP / HEOS |  |
@@ -238,7 +238,7 @@ Tags as in `docs/PROTOCOL.md`: `[LIVE-A]` verified live on a test AVR-X3700H, `[
 6. HDMI output resolution `VSSCH`, video processing Bypass `VSVPMBYP` \[S23 6/15\].
 7. Auto standby `STBY`, 12 V trigger `TR1`, Bluetooth transmitter `BTTX` \[S23\].
 8. Raw telnet command service with response capture (query → reply lines), not just HTTP GET.
-9. Sensors: decoded input signal type (`SSINFAISSIG` code table), active speaker preset, MultEQ-calibration-present indicator (Dynamic EQ silently ignored on uncalibrated preset \[LIVE-A\]), MVMAX/limit in dB.
+9. Sensors: decoded input signal type (`SSINFAISSIG` code table), active speaker preset, MultEQ-calibration-present indicator (Dynamic EQ silently ignored on uncalibrated preset \[LIVE-A\]; recheck, since MultEQ Off and Direct cause the same), MVMAX/limit in dB.
 10. Quick select store (`MSQUICKn MEMORY`), next/previous sound mode (`MSRIGHT/LEFT`), trim reset (`CVZRL`), setup-menu cursor remote (`MN*`).
 11. Zone 2 extras: tone, channel level, HPF, stereo/mono, sleep, auto-standby, quick select \[S23 9/15\].
 12. Command confirmation semantics: report failure (or revert optimistic state) when no echo arrives, since the receiver silently ignores inapplicable commands \[LIVE-A\].
@@ -249,7 +249,7 @@ What the new integration covers so far, by section above. Entity keys and Englis
 
 | Section | Covered | Still open |
 | --- | --- | --- |
-| 1. Media player core | Power, volume with half steps, volume step, mute, source | Transport and now playing (milestone 4) |
+| 1. Media player core | Power, volume with half steps, volume step, mute, source; `volume_level` uses the official mapping (0 to 98 value / 100, so −22 dB is 0.58) | Transport and now playing (milestone 4) |
 | 2. Zones | — | Milestone 5 |
 | 3. Sources | Source list from `SSFUN`/`SSSOD` plus HEOS Music and Bluetooth; input mode (`SD`) with ARC, eARC and No input shown but refused as targets | Video select (`SV`) |
 | 4. Sound modes | Raw `MS` attribute and sensor; quick select (named from `SSQSNZMA`) | Sound mode select and group (milestone 4); quick select store |
@@ -258,4 +258,4 @@ What the new integration covers so far, by section above. Entity keys and Englis
 | 7. Levels & speakers | Channel trims from `CV`, Subwoofer 2 included and kept across presets; LFE level (sign correct); subwoofer output; front speaker A/B; LFE low-pass and subwoofer mode (set commands verified live) | Center and subwoofer level adjust (milestone 4); sizes, distances and crossovers (reported; Audyssey sets them, so their setters weren't tested) |
 | 8. Tone & surround | Tone control, bass, treble, loudness management, Cinema EQ, center spread, Neural:X, speaker virtualizer, effect level, dialog control, dynamic compression, restorer, audio delay 0 to 500 ms, delay time, IMAX mode and settings, effect speakers | Auto lip sync (`SSHOSALS ?` is silent on the X3700H) |
 | 9. Video | Video mode with Bypass, HDMI monitor output, aspect ratio, HDMI audio out, output resolution, picture mode (labels paired by value), contrast, brightness, saturation, enhancer, noise reduction | HDMI setup items (port 10443) |
-| 10. System | Dimmer, ECO, sleep timer, auto standby, 12 V triggers, Bluetooth transmitter and output, all zone stereo (with a settle time so the receiver doesn't stall), volume scale, muting level | Volume limit (the value is a volume step, the option set isn't known); panel and remote lock (no query answers) |
+| 10. System | Dimmer, ECO, sleep timer, auto standby, 12 V triggers (one per `TR` line the receiver reports; the X3700H reports only `TR1`), Bluetooth transmitter and output, all zone stereo (with a settle time so the receiver doesn't stall), volume scale, muting level | Volume limit (the value is a volume step, the option set isn't known); panel and remote lock (no query answers) |

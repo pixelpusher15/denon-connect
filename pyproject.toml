@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pydenonconnect"
 version = "0.0.1"
-description = "Async client for the IP control protocol of Denon and Marantz AV receivers"
+description = "Async client for the IP control protocol of Denon AV receivers"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"

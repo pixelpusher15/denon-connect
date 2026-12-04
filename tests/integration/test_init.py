@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from conftest import HOST, INFO
@@ -71,3 +73,45 @@ async def test_retries_when_control_port_is_closed(
         await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def _setup_with_info(hass: HomeAssistant, info: object) -> MockConfigEntry:
+    """Set up an entry whose stored ID is the recorded MAC, with `info` fetched."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_HOST: HOST}, unique_id=INFO.unique_id, title="Denon Receiver"
+    )
+    entry.add_to_hass(hass)
+    with patch("custom_components.denon_connect.fetch_device_info", AsyncMock(return_value=info)):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    return entry
+
+
+async def test_entity_ids_survive_a_fetch_without_the_mac(
+    hass: HomeAssistant, patch_receiver: None, entity_registry: er.EntityRegistry
+) -> None:
+    # Only the UPnP file loaded this time, so there's no MAC: IDs must not change.
+    entry = await _setup_with_info(hass, replace(INFO, mac=None))
+    assert entry.state is ConfigEntryState.LOADED
+    ids = {e.unique_id for e in er.async_entries_for_config_entry(entity_registry, entry.entry_id)}
+    assert ids
+    assert all(unique_id.startswith(f"{INFO.unique_id}_") for unique_id in ids)
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_other_receiver_at_the_address_retries(
+    hass: HomeAssistant, patch_receiver: None
+) -> None:
+    entry = await _setup_with_info(hass, replace(INFO, mac="02:00:00:00:00:99"))
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_connection_closes_when_home_assistant_stops(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    receiver = entry.runtime_data.receiver
+    assert receiver.connected
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+    assert not receiver.connected

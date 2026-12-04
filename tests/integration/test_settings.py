@@ -130,8 +130,10 @@ async def test_ignored_setting_gives_likely_reason(
 ) -> None:
     # Loudness management needs a Dolby signal, which the integration can't see.
     fake.ignored.add("PSLOM ON")
-    with pytest.raises(ServiceValidationError) as error:
+    with pytest.raises(HomeAssistantError) as error:
         await call(hass, SWITCH, SERVICE_TURN_ON, f"switch.{PREFIX}_loudness_management")
+    # The command went out and the receiver ignored it: not a validation error.
+    assert not isinstance(error.value, ServiceValidationError)
     assert error.value.translation_key == "needs_dolby_signal"
     assert error.value.translation_placeholders == {"command": "PSLOM ON"}
 
@@ -261,3 +263,15 @@ async def test_choosing_the_current_option_is_not_an_error(
     await call(hass, SELECT, SERVICE_SELECT_OPTION, entity_id, **{ATTR_OPTION: current})
     assert len(fake.received) == sent
     assert hass.states.get(entity_id).state == current
+
+
+async def test_off_step_value_is_a_translated_error(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    sent = len(fake.received)
+    with pytest.raises(ServiceValidationError) as error:
+        await call(
+            hass, NUMBER, SERVICE_SET_VALUE, f"number.{PREFIX}_audio_delay", **{ATTR_VALUE: 250.5}
+        )
+    assert error.value.translation_key == "invalid_value"
+    assert len(fake.received) == sent

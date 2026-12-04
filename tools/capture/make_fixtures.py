@@ -38,7 +38,11 @@ DEFAULT_NAMES = {
     "8K",
 }
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
-MAC = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
+MAC = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
+# What redaction leaves behind; anything else shaped like these is a leak.
+FAKE_MAC = re.compile(r"02[:-]00[:-]00[:-]00[:-]00[:-][0-9a-f]{2}", re.IGNORECASE)
+FAKE_UUID = "00000000-0000-0000-0000-"
+ALLOWED_IPS = {"192.0.2.1", "127.0.0.1", "0.0.0.0", "239.255.255.250"}
 IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 
@@ -63,15 +67,19 @@ def find_secrets(captures: list[Path]) -> dict[str, str]:
                 for m in re.findall(r"<MacAddress>([0-9A-Fa-f]{12})</MacAddress>", text)
             )
             uuids.update(UUID.findall(text))
-        for line in (capture / "session.jsonl").read_text(encoding="utf8").splitlines():
+        session = (capture / "session.jsonl").read_text(encoding="utf8")
+        macs.update(MAC.findall(session))
+        uuids.update(UUID.findall(session))
+        for line in session.splitlines():
             entry = json.loads(line)
             match = re.match(r"SSFUN(\S+) (.+)$", entry["line"])
             if match and match.group(2).strip() not in DEFAULT_NAMES and match.group(1) != "END":
                 secrets[match.group(2).strip()] = f"Renamed {match.group(1)}"
-    for index, mac in enumerate(sorted({m.upper() for m in macs}), start=1):
+    for index, mac in enumerate(sorted({m.upper().replace("-", ":") for m in macs}), start=1):
         fake = f"02:00:00:00:00:{index:02X}"
         bare, fake_bare = mac.replace(":", ""), fake.replace(":", "")
-        for form, replacement in ((mac, fake), (bare, fake_bare)):
+        dashed, fake_dashed = mac.replace(":", "-"), fake.replace(":", "-")
+        for form, replacement in ((mac, fake), (bare, fake_bare), (dashed, fake_dashed)):
             secrets[form] = replacement
             secrets[form.lower()] = replacement.lower()
     for index, uuid in enumerate(sorted({u.lower() for u in uuids}), start=1):
@@ -109,7 +117,18 @@ def main() -> None:
         if path.is_file():
             text = path.read_text(encoding="utf8").lower()
             leaks += [f"{path.name}: {s[:4]}…" for s in secrets if s.lower() in text]
-            leaks += [f"{path.name}: IPv4 {ip}" for ip in IPV4.findall(text) if ip != "192.0.2.1"]
+            leaks += [
+                f"{path.name}: IPv4 {ip}" for ip in IPV4.findall(text) if ip not in ALLOWED_IPS
+            ]
+            # Values the collection above never found still fail by their shape.
+            leaks += [
+                f"{path.name}: MAC {m[-2:]}" for m in MAC.findall(text) if not FAKE_MAC.fullmatch(m)
+            ]
+            leaks += [
+                f"{path.name}: UUID …{u[-2:]}"
+                for u in UUID.findall(text)
+                if not u.startswith(FAKE_UUID)
+            ]
     if leaks:
         sys.exit("Redaction failed, nothing should be committed:\n" + "\n".join(sorted(set(leaks))))
     print(

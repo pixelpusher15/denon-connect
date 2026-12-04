@@ -22,3 +22,4 @@ docs/specs/
 # Personal notes and setup, never committed
 local/
 CLAUDE.local.md
+.claude/settings.local.json

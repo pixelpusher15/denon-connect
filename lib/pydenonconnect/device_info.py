@@ -9,6 +9,7 @@ firmware and friendly name). Neither has a telnet equivalent
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -95,7 +96,7 @@ def parse_device_info(deviceinfo: bytes | None, upnp: bytes | None) -> DeviceInf
         serial=_text(desc, "serialNumber"),
         firmware=_text(desc, "firmware_version"),
         friendly_name=_text(desc, "friendlyName"),
-        zones=int(zones) if zones and zones.isdigit() else 1,
+        zones=int(zones) if zones and zones.isascii() and zones.isdigit() else 1,
         capabilities=capabilities,
     )
 
@@ -127,6 +128,8 @@ async def http_get(host: str, port: int, path: str, timeout: float) -> bytes:
         raise DeviceInfoError(f"no response from {host}:{port}: {error}") from error
     finally:
         writer.close()
+        with contextlib.suppress(OSError, ConnectionError, TimeoutError):
+            await asyncio.wait_for(writer.wait_closed(), 1.0)
     head, _, body = response.partition(b"\r\n\r\n")
     status = head.split(b"\r\n", 1)[0].split()
     if len(status) < 2 or status[1] != b"200":

@@ -119,9 +119,14 @@ class State:
     def sound_modes(self, grouped: bool = False) -> list[SoundMode]:
         """Return the modes the receiver offers now: OPSML, or OPSMLALL if grouped."""
         values = self.get_map("OPSMLALL" if grouped else "OPSML")
-        modes = [SoundMode(*op_entry(value, grouped)) for value in values.values()]
+        modes = []
+        for value in values.values():
+            try:
+                modes.append(SoundMode(*op_entry(value, grouped)))
+            except (ValueError, IndexError):
+                continue  # A malformed entry; skip it rather than fail the list.
         return sorted(modes, key=lambda mode: mode.index)
 
     def speaker_preset(self) -> int | None:
         value = self.get("SPPR")
-        return int(value) if value and value.isdigit() else None
+        return int(value) if value and value.isascii() and value.isdigit() else None

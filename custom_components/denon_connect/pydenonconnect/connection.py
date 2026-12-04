@@ -13,10 +13,27 @@ _LOGGER = logging.getLogger(__name__)
 
 BACKOFF_START = 1.0
 BACKOFF_MAX = 60.0
+# With no line for this long, send PROBE; with still nothing after
+# PROBE_TIMEOUT, treat the connection as dead. A receiver that stops talking
+# keeps the socket open (docs/PROTOCOL.md section 6, All Zone Stereo).
+IDLE_TIME = 60.0
+PROBE_TIMEOUT = 10.0
+PROBE = "PW?"
+# A line longer than this means the other end isn't a receiver.
+MAX_LINE = 4096
 
 
 class NotConnectedError(ConnectionError):
     """A command was sent while the receiver wasn't connected."""
+
+
+def check_line(line: str) -> None:
+    """Refuse a line the protocol can't carry: printable ASCII only, no CR or LF.
+
+    A CR inside a line would send two commands (docs/specs FY23 rules).
+    """
+    if not line or not all(" " <= char <= "~" for char in line):
+        raise ValueError(f"not a valid command line: {line!r}")
 
 
 class Connection:
@@ -24,6 +41,7 @@ class Connection:
 
     Callbacks run in the event loop: `on_line` for each received line,
     `on_connected` once the socket is up, `on_disconnected` when it drops.
+    A callback that raises is logged and never stops the connection.
     """
 
     def __init__(
@@ -34,7 +52,7 @@ class Connection:
         on_connected: Callable[[], None],
         on_disconnected: Callable[[], None],
         *,
-        spacing: float = MIN_SPACING,
+        spacing: float | None = None,
         connect_timeout: float = 10.0,
     ) -> None:
         self.host = host
@@ -42,11 +60,12 @@ class Connection:
         self._on_line = on_line
         self._on_connected = on_connected
         self._on_disconnected = on_disconnected
-        self._spacing = max(spacing, MIN_SPACING)
+        self._spacing = MIN_SPACING if spacing is None else max(spacing, MIN_SPACING)
         self._connect_timeout = connect_timeout
         self._queue: asyncio.Queue[tuple[str, asyncio.Future[None]]] = asyncio.Queue()
         self._runner: asyncio.Task[None] | None = None
         self._writer: asyncio.StreamWriter | None = None
+        self._last_line = 0.0
         self.connected = asyncio.Event()
 
     def start(self) -> None:
@@ -66,11 +85,10 @@ class Connection:
     def send(self, line: str) -> asyncio.Future[None]:
         """Queue a line and return a future that completes once it's written.
 
-        Commands can wait in the queue for a while (spacing, the wait after
-        power on, a resync in progress), so confirmation timeouts start from
-        this future, not from the call. Raises NotConnectedError while
-        disconnected.
+        Raises ValueError for a line the protocol can't carry, and
+        NotConnectedError while disconnected.
         """
+        check_line(line)
         if not self.connected.is_set():
             raise NotConnectedError(f"not connected to {self.host}")
         written: asyncio.Future[None] = asyncio.get_running_loop().create_future()
@@ -93,32 +111,40 @@ class Connection:
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, BACKOFF_MAX)
                 continue
-            backoff = BACKOFF_START
-            self._writer = writer
-            self._empty_queue()
-            self.connected.set()
-            _LOGGER.info("connected to %s:%s", self.host, self.port)
-            self._on_connected()
-            reading = asyncio.create_task(self._read(reader))
-            writing = asyncio.create_task(self._write(writer))
-            try:
-                done, _ = await asyncio.wait(
-                    {reading, writing}, return_when=asyncio.FIRST_COMPLETED
-                )
-            finally:
-                for task in (reading, writing):
-                    task.cancel()
-                    with contextlib.suppress(asyncio.CancelledError, OSError):
-                        await task
+            heard = await self._session(reader, writer)
+            # Start the backoff over only after a session the receiver talked
+            # in; one that accepts and closes at once backs off like a failure.
+            backoff = BACKOFF_START if heard else min(backoff * 2, BACKOFF_MAX)
+            await asyncio.sleep(backoff)
+
+    async def _session(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> bool:
+        """Run one connected session. Returns whether the receiver sent anything."""
+        self._writer = writer
+        self._empty_queue()
+        self._last_line = 0.0
+        self.connected.set()
+        _LOGGER.info("connected to %s:%s", self.host, self.port)
+        _call(self._on_connected)
+        tasks = {
+            asyncio.create_task(self._read(reader)),
+            asyncio.create_task(self._write(writer)),
+            asyncio.create_task(self._watch()),
+        }
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
                 if not task.cancelled() and task.exception() is not None:
                     _LOGGER.warning("connection to %s failed: %s", self.host, task.exception())
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             self.connected.clear()
             await self._close_writer()
             self._empty_queue()
-            _LOGGER.warning("lost connection to %s, reconnecting", self.host)
-            self._on_disconnected()
-            await asyncio.sleep(BACKOFF_START)
+        _LOGGER.warning("lost connection to %s, reconnecting", self.host)
+        _call(self._on_disconnected)
+        return self._last_line > 0
 
     async def _read(self, reader: asyncio.StreamReader) -> None:
         buffer = b""
@@ -128,10 +154,13 @@ class Connection:
                 return
             buffer += chunk
             *lines, buffer = buffer.split(LINE_END)
+            if len(buffer) > MAX_LINE:
+                raise ConnectionError(f"no line end in {len(buffer)} bytes")
             for raw in lines:
                 line = raw.decode("utf8", errors="replace").strip("\n")
                 if line:
-                    self._on_line(line)
+                    self._last_line = asyncio.get_running_loop().time()
+                    _call(self._on_line, line)
 
     async def _write(self, writer: asyncio.StreamWriter) -> None:
         while True:
@@ -149,6 +178,21 @@ class Connection:
                 self._queue.task_done()
             await asyncio.sleep(POWER_ON_WAIT if line in POWER_ON_COMMANDS else self._spacing)
 
+    async def _watch(self) -> None:
+        """End the session when the receiver stays silent even when asked."""
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        while True:
+            last = max(self._last_line, started)
+            idle = loop.time() - last
+            if idle < IDLE_TIME:
+                await asyncio.sleep(IDLE_TIME - idle)
+                continue
+            _consume(self.send(PROBE))
+            await asyncio.sleep(PROBE_TIMEOUT)
+            if self._last_line <= last:
+                raise ConnectionError(f"no reply from {self.host} in {IDLE_TIME + PROBE_TIMEOUT} s")
+
     async def _close_writer(self) -> None:
         writer, self._writer = self._writer, None
         if writer is not None:
@@ -162,3 +206,15 @@ class Connection:
             if not written.done():
                 written.set_exception(NotConnectedError(f"connection to {self.host} lost"))
             self._queue.task_done()
+
+
+def _call(callback: Callable[..., None], *args: str) -> None:
+    try:
+        callback(*args)
+    except Exception:
+        _LOGGER.exception("callback failed")
+
+
+def _consume(future: asyncio.Future[None]) -> None:
+    """Retrieve a send future's error so it isn't logged as never retrieved."""
+    future.add_done_callback(lambda done: done.cancelled() or done.exception())

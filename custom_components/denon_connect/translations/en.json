@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add a receiver",
-        "description": "Enter the address of a Denon or Marantz AV receiver. Its Network Control setting must be Always On.",
+        "description": "Enter the address of a Denon AV receiver. Its Network Control setting must be Always On.",
         "data": {
           "host": "Host"
         },
@@ -424,6 +424,9 @@
     "hdmi_video": {
       "message": "The receiver ignored {command}. Video settings need an HDMI input playing below 4K, with video processing on."
     },
+    "invalid_value": {
+      "message": "That value isn't valid for this setting: {detail}"
+    },
     "lfc_off": {
       "message": "Containment amount applies only while Audyssey LFC is on."
     },
@@ -492,6 +495,9 @@
     },
     "video_mode_bypass": {
       "message": "Picture settings don't apply while video mode is Bypass."
+    },
+    "wrong_device": {
+      "message": "A different receiver answers at {host}. Set this entry up again for it."
     }
   }
 }

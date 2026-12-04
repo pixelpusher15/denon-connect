@@ -58,8 +58,14 @@ class FakeReceiver:
         self.replies = load_replies(FIXTURES / model / state)
         self.ignored: set[str] = set()
         self.received: list[str] = []
+        # Loop time each line in `received` arrived, to check command spacing.
+        self.received_at: list[float] = []
         # Seconds every query reply is held back, in order, like a busy receiver.
         self.lag = 0.0
+        # Seconds the echo of a command is held back, such as All Zone Stereo.
+        self.echo_delay: dict[str, float] = {}
+        # Answer nothing at all, like a receiver that has stopped talking.
+        self.silent = False
         self._server: asyncio.Server | None = None
         self._writers: list[asyncio.StreamWriter] = []
         self.port = 0
@@ -102,6 +108,9 @@ class FakeReceiver:
 
     def _respond(self, line: str, writer: asyncio.StreamWriter) -> None:
         self.received.append(line)
+        self.received_at.append(asyncio.get_running_loop().time())
+        if self.silent:
+            return
         if line.endswith("?"):
             replies = b"".join(reply.encode() + b"\r" for reply in self.replies.get(line, []))
             if self.lag:
@@ -112,7 +121,19 @@ class FakeReceiver:
         if line in self.ignored or self._already_set(line):
             return
         echo = self._step_volume(line) if line in ("MVUP", "MVDOWN") else line
-        writer.write(echo.encode() + b"\r")
+        lines = [echo]
+        if line.startswith("MS") and not line.startswith("MSQUICK"):
+            # FY23 rule F: a sound mode change reports the old mode first.
+            lines = [*self.replies.get("MS?", [])[:1], echo]
+        data = b"".join(item.encode() + b"\r" for item in lines)
+        delay = self.echo_delay.get(line, 0.0)
+        loop = asyncio.get_running_loop()
+        # Events go to every client, not only the sender.
+        for client in list(self._writers):
+            if delay:
+                loop.call_later(delay, _write, client, data)
+            else:
+                client.write(data)
         self._remember(echo)
 
     def _already_set(self, line: str) -> bool:
