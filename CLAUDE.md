@@ -35,7 +35,7 @@ After any change under `lib/pydenonconnect`, run `python -I tools/vendor_lib.py`
 
 Tests replay the fixtures through `tests/lib/fake_receiver.py`; they never touch a real receiver.
 
-`tests/integration` needs `pytest-homeassistant-custom-component`, which isn't in the `[test]` extra and runs only on Linux and macOS. CI runs it with `--cov=custom_components/denon_connect --cov-branch --cov-fail-under=95`.
+`tests/integration` needs `pytest-homeassistant-custom-component`, which isn't in the `[test]` extra and runs only on Linux and macOS. CI runs it with `--cov=custom_components/denon_connect --cov-branch`, then `coverage report --fail-under=95` as a separate step.
 
 ## Hard rules
 

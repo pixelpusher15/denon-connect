@@ -115,3 +115,66 @@ async def test_connection_closes_when_home_assistant_stops(
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
     await hass.async_block_till_done()
     assert not receiver.connected
+
+
+class _UnreachableReceiver:
+    """A receiver whose connection times out."""
+
+    def __init__(self, host: str, **_: object) -> None:
+        self.closed = False
+
+    async def connect(self, timeout: float = 30.0) -> None:
+        raise TimeoutError
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+async def test_unreachable_telnet_retries(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_HOST: HOST}, unique_id=INFO.unique_id, title="Denon Receiver"
+    )
+    entry.add_to_hass(hass)
+    with (
+        patch("custom_components.denon_connect.Receiver", _UnreachableReceiver),
+        patch("custom_components.denon_connect.fetch_device_info", AsyncMock(return_value=INFO)),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_failed_platform_setup_closes_the_connection(
+    hass: HomeAssistant, patch_receiver: None
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={CONF_HOST: HOST}, unique_id=INFO.unique_id, title="Denon Receiver"
+    )
+    entry.add_to_hass(hass)
+    with patch.object(
+        hass.config_entries, "async_forward_entry_setups", side_effect=RuntimeError("boom")
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert not entry.runtime_data.receiver.connected
+
+
+@pytest.mark.parametrize(
+    ("unique_id", "mac", "serial", "other"),
+    [
+        (None, "02:00:00:00:00:01", "S1", False),
+        ("02:00:00:00:00:01", "02:00:00:00:00:01", "S1", False),
+        ("02:00:00:00:00:01", None, "S1", False),  # no MAC this time: not a mismatch
+        ("02:00:00:00:00:01", "02:00:00:00:00:02", "S1", True),
+        ("S1", None, "S1", False),  # an entry keyed by serial
+        ("S1", None, "S2", True),
+        ("S1", "02:00:00:00:00:01", None, False),
+    ],
+)
+def test_other_device(
+    unique_id: str | None, mac: str | None, serial: str | None, other: bool
+) -> None:
+    from custom_components.denon_connect import _other_device
+
+    assert _other_device(unique_id, replace(INFO, mac=mac, serial=serial)) is other

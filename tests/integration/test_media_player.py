@@ -130,3 +130,27 @@ async def test_changes_from_the_receiver_update_the_player(
     await asyncio.wait_for(seen.wait(), timeout=5)
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY).attributes[ATTR_MEDIA_VOLUME_LEVEL] == pytest.approx(0.30)
+
+
+async def test_turn_on_when_already_on_sends_nothing(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    sent = len(fake.received)
+    await hass.services.async_call("media_player", "turn_on", {"entity_id": ENTITY}, blocking=True)
+    assert len(fake.received) == sent
+
+
+async def test_command_while_disconnected_says_so(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    from unittest.mock import patch
+
+    from custom_components.denon_connect.pydenonconnect import NotConnectedError
+
+    receiver = entry.runtime_data.receiver
+    with (
+        patch.object(receiver, "set_mute", side_effect=NotConnectedError("down")),
+        pytest.raises(HomeAssistantError) as error,
+    ):
+        await call(hass, SERVICE_VOLUME_MUTE, is_volume_muted=True)
+    assert error.value.translation_key == "not_connected"

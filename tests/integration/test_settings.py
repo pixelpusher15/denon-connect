@@ -275,3 +275,11 @@ async def test_off_step_value_is_a_translated_error(
         )
     assert error.value.translation_key == "invalid_value"
     assert len(fake.received) == sent
+
+
+async def test_turn_off_switch_already_off_sends_nothing(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    sent = len(fake.received)
+    await call(hass, SWITCH, "turn_off", f"switch.{PREFIX}_cinema_eq")
+    assert len(fake.received) == sent

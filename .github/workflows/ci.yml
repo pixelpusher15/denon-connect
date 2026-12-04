@@ -50,7 +50,9 @@ jobs:
       - run: >-
           python -m pytest tests/integration
           --cov=custom_components/denon_connect --cov-branch --cov-report=term-missing
-          --cov-fail-under=95
+      # Checked in a step of its own: with Home Assistant's test plugins
+      # loaded, pytest exited 0 even when --cov-fail-under failed.
+      - run: python -m coverage report --fail-under=95
 
   hassfest:
     runs-on: ubuntu-latest
