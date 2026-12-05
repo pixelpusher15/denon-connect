@@ -359,6 +359,20 @@ async def test_selecting_a_mode_sends_the_command_that_works(
     assert music.state.get("MS") == "NEURAL:X"
 
 
+async def test_an_unrelated_line_doesnt_confirm_a_mode_change(
+    music: Receiver, spotify: FakeReceiver
+) -> None:
+    spotify.echo_delay["MSDTS SURROUND"] = 0.3
+    change = asyncio.create_task(music.set_sound_mode("DTS Neural:X"))
+    async with asyncio.timeout(3):
+        while "MSDTS SURROUND" not in spotify.received:  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+    spotify.push("MV31")
+    await asyncio.sleep(0.1)
+    assert not change.done()
+    assert await change == "DTS Neural:X"
+
+
 async def test_a_mode_change_waits_for_the_list_that_selects_it(
     music: Receiver, spotify: FakeReceiver
 ) -> None:

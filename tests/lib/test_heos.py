@@ -262,6 +262,20 @@ async def test_failed_getters_at_start_up_leave_their_values_unknown(fake: FakeH
     await client.close()
 
 
+async def test_a_drop_during_start_up_starts_again(fake: FakeHeos) -> None:
+    fake.ignored.add("player/get_play_state")
+    client = HeosClient("127.0.0.1", serial=SERIAL, port=fake.port, command_timeout=5)
+    client.start()
+    try:
+        await until(lambda: "player/get_play_state" in fake.commands)
+        fake.ignored.clear()
+        await fake.drop()
+        await until(lambda: client.available and fake.connections == 2)
+        await until(lambda: client.now_playing.state == "play")
+    finally:
+        await client.close()
+
+
 # Transport.
 
 

@@ -16,6 +16,7 @@ from pydenonconnect import (
     parse,
     protocol,
 )
+from pydenonconnect.connection import Connection
 
 
 @pytest.mark.parametrize("db", [-12.5, 12.5])
@@ -152,3 +153,39 @@ def test_state_source() -> None:
     state.apply(parse("Z2DVD"))
     assert state.source() == "NET"
     assert state.source(Zone.ZONE2) == "DVD"
+
+
+async def test_a_command_stuck_in_the_send_queue_times_out(
+    client: Receiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.SEND_TIMEOUT", 0.1)
+    never = asyncio.get_running_loop().create_future
+    monkeypatch.setattr(client._connection, "send", lambda line: never())
+    with pytest.raises(CommandTimeoutError, match="MUON"):
+        await client.set_mute(True)
+
+
+async def test_a_failing_line_handler_is_logged_and_the_connection_kept(
+    fake: FakeReceiver, caplog: pytest.LogCaptureFixture
+) -> None:
+    lines: list[str] = []
+
+    def on_line(line: str) -> None:
+        lines.append(line)
+        if line == "MV31":
+            raise RuntimeError("boom")
+
+    connection = Connection("127.0.0.1", fake.port, on_line, lambda: None, lambda: None)
+    connection.start()
+    try:
+        await asyncio.wait_for(connection.connected.wait(), 5)
+        with caplog.at_level(logging.ERROR):
+            fake.push("MV31")
+            fake.push("MUON")
+            async with asyncio.timeout(3):
+                while "MUON" not in lines:  # noqa: ASYNC110
+                    await asyncio.sleep(0.01)
+        assert "callback failed" in caplog.text
+        assert connection.connected.is_set()
+    finally:
+        await connection.stop()
