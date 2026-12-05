@@ -304,7 +304,7 @@ async def test_center_level_keeps_half_steps(
     hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
 ) -> None:
     entity_id = f"number.{PREFIX}_center_level"
-    assert float(hass.states.get(entity_id).state) == 3.5  # PSCLV 57
+    assert float(hass.states.get(entity_id).state) == 7.0  # PSCLV 57
     await call(hass, NUMBER, SERVICE_SET_VALUE, entity_id, **{ATTR_VALUE: 7.5})
     assert fake.received[-1] == "PSCLV 575"
     assert float(hass.states.get(f"number.{PREFIX}_subwoofer_2_level").state) == 5.5

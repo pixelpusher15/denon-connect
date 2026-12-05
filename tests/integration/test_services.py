@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from homeassistant.components.button import DOMAIN as BUTTON
 from homeassistant.components.button import SERVICE_PRESS
@@ -39,7 +41,12 @@ async def test_send_command_without_waiting(
         {"config_entry_id": entry.entry_id, "command": "PSDELAY 050"},
         blocking=True,
     )
-    assert fake.received[-1] == "PSDELAY 050"
+    # The action returns once the line is written; the fake reads it a moment later.
+    for _ in range(50):
+        if "PSDELAY 050" in fake.received:
+            break
+        await asyncio.sleep(0.02)
+    assert "PSDELAY 050" in fake.received
 
 
 async def test_send_command_refuses_a_line_the_protocol_cant_carry(
