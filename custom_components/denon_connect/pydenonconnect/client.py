@@ -140,6 +140,9 @@ SOUND_MODE_TIMEOUT = 5.0
 # and queries until it reports PWON, 9 to 14 s later (docs/PROTOCOL.md
 # section 6). Hold everything until then, or at most this long.
 POWER_ON_TIMEOUT = 20.0
+# It can also report PWON at once, before the ZMON echo. A PWON this soon
+# after leaving standby is that one, not the end of start-up.
+POWER_ON_EARLY = 2.0
 # When another zone already had it on, there's no PWON to wait for: hold
 # this long instead. Not measured.
 POWER_ON_SETTLE = 8.0
@@ -217,8 +220,12 @@ class Receiver:
         self._hold_until = 0.0
         # And until this time after the main zone turns on,
         self._power_hold_until = 0.0
-        # or until PWON, when it was turned on from standby.
+        # or until PWON, when it was turned on from standby,
         self._awaiting_power = False
+        # counting from this time.
+        self._power_started = 0.0
+        # When the receiver last reported leaving standby.
+        self._left_standby = float("-inf")
         # Wakes _settled when a hold ends early.
         self._hold_ended = asyncio.Event()
         self._lines = 0
@@ -620,16 +627,8 @@ class Receiver:
         event = parse(line)
         before = self.state.get(event.code, event.zone) if event.code else None
         changes = self.state.apply(event)
-        if (event.code, event.zone, before, event.value) == ("ZM", Zone.MAIN, "OFF", "ON"):
-            # Turned on, here or anywhere else: hold commands while it starts up.
-            self._awaiting_power = self.state.get("PW") != "ON"
-            hold = POWER_ON_TIMEOUT if self._awaiting_power else POWER_ON_SETTLE
-            self._power_hold_until = asyncio.get_running_loop().time() + hold
-        elif self._awaiting_power and (event.code, event.value) == ("PW", "ON"):
-            # Reported unasked once it has started up.
-            self._awaiting_power = False
-            self._power_hold_until = 0.0
-            self._hold_ended.set()
+        if (event.code, event.value) == ("PW", "ON") or event.code == "ZM":
+            self._track_power_on(event, before)
         for waiter in list(self._waiters):
             if waiter.armed and waiter.matches(event):
                 waiter.lines.append(line)
@@ -642,6 +641,30 @@ class Receiver:
                 except Exception:
                     _LOGGER.exception("listener failed")
         self._check_refresh(event, bool(changes), before)
+
+    def _track_power_on(self, event: Event, before: str | None) -> None:
+        """Hold commands while the main zone starts up, here or anywhere else."""
+        now = asyncio.get_running_loop().time()
+        if event.code == "PW":
+            if self._awaiting_power and now - self._power_started >= POWER_ON_EARLY:
+                # Reported unasked once it has started up.
+                self._awaiting_power = False
+                self._power_hold_until = 0.0
+                self._hold_ended.set()
+            elif before == "STANDBY":
+                self._left_standby = now
+            return
+        if (event.zone, before, event.value) != (Zone.MAIN, "OFF", "ON"):
+            return
+        recent = now - self._left_standby < POWER_ON_EARLY
+        if recent or self.state.get("PW") != "ON":
+            # From standby: hold until the late PWON.
+            self._awaiting_power = True
+            self._power_started = self._left_standby if recent else now
+            self._power_hold_until = self._power_started + POWER_ON_TIMEOUT
+        else:
+            # Another zone had it on: there's no PWON to wait for.
+            self._power_hold_until = now + POWER_ON_SETTLE
 
     def _check_refresh(self, event: Event, changed: bool, before: str | None) -> None:
         """Start a re-read when the receiver reports a change that moves other values.

@@ -352,7 +352,7 @@ This is `RESYNC_QUERIES` in `lib/pydenonconnect/client.py`, sent in this order:
 
 Not sent, each never answered in the captures \[CAP\]: `PSDEH ?`, `PSBSC ?` and `PSIMAXSWO ?` (not on the X3700H \[S21\]), `PSRSZ ?` (section 6) and `SSHOSALS ?` (`SSHOS ?` covers the group). The library sends the whole list, then waits up to 15 s for the reply to the last query (`MNMEN?`); sync is complete when it arrives. The receiver answers in order, but a busy one lags seconds behind.
 
-Re-reads on changes (`REFRESH_ON` in `client.py`): `SPPR` change → full sync, because every calibration value changes \[LIVE-A\]; `SI` change → steps 4–8, because lip sync, Audio Restorer, picture mode, Center Spread and the sound mode group are stored per input \[CAP\]; `MS` change → steps 4–5 and `OPSML ?` \[CUS profile refresh\]; an `OPSMLALL` list that differs from the last one, at its `END` → `OPSML ?` \[LIVE-A; CUS device.py\]; `SSINFAI*` change → `OPSMLALL ?`, `OPSML ?`. A change triggers a re-read only after the first sync and only when a value the library already had changes; the receiver re-sends lists every few seconds while playing (section 6). Re-reads start 1 s after the change, because the receiver answers slowly while switching, and changes that arrive together are read once. Setters for a speaker preset and a sound mode return once their re-read is done. After the main zone turns on (`ZMOFF` to `ZMON`, from this library or anywhere else), every command and query is held, because the receiver ignores them while it starts up (section 6). From standby the hold lasts until the receiver reports `PWON` unasked, or 20 s at most. When another zone already had it on there is no `PWON` to wait for, so the hold is 8 s, which hasn't been measured. Expect silence for queries not applicable in the current state (e.g. `PSDIL ?`, `MNZST ?` with space, `SSHOSALS ?`) \[CAP, CUS profile docs\].
+Re-reads on changes (`REFRESH_ON` in `client.py`): `SPPR` change → full sync, because every calibration value changes \[LIVE-A\]; `SI` change → steps 4–8, because lip sync, Audio Restorer, picture mode, Center Spread and the sound mode group are stored per input \[CAP\]; `MS` change → steps 4–5 and `OPSML ?` \[CUS profile refresh\]; an `OPSMLALL` list that differs from the last one, at its `END` → `OPSML ?` \[LIVE-A; CUS device.py\]; `SSINFAI*` change → `OPSMLALL ?`, `OPSML ?`. A change triggers a re-read only after the first sync and only when a value the library already had changes; the receiver re-sends lists every few seconds while playing (section 6). Re-reads start 1 s after the change, because the receiver answers slowly while switching, and changes that arrive together are read once. Setters for a speaker preset and a sound mode return once their re-read is done. After the main zone turns on (`ZMOFF` to `ZMON`, from this library or anywhere else), every command and query is held, because the receiver ignores them while it starts up (section 6). From standby the hold lasts until the receiver reports `PWON` unasked, or 20 s at most, counted from when it left standby. A `PWON` within 2 s of leaving standby doesn't count: the receiver sometimes sends one at once, before the `ZMON` echo. When another zone already had it on there is no `PWON` to wait for, so the hold is 8 s, which hasn't been measured. Expect silence for queries not applicable in the current state (e.g. `PSDIL ?`, `MNZST ?` with space, `SSHOSALS ?`) \[CAP, CUS profile docs\].
 
 ---
 
@@ -473,6 +473,15 @@ The same run with the fixes, starting from standby on Media Player with Dolby Su
 - **HEOS:** repeat and shuffle read the new values as soon as `set_play_mode` returned.
 - **Mode list in standby:** listed six names, each once.
 - **Restore:** Media Player came back with Movie and Dolby Surround, so the Pure Direct change from the first test didn't recur.
+
+### Power-on check (2026-12-05)
+
+A third power-on from standby, with the hold that waits for `PWON` \[LIVE-A\]. The raw log is `poweron.log` in the same folder.
+
+- **Two `PWON` lines:** this time the receiver sent `PWON` 0.1 s after `ZMON` was sent, before the `ZMON` echo (0.5 s), and a second `PWON` 9.1 s after the echo, inside the unasked status burst. In the two earlier runs only the late one came. Because `PW` was already `ON` when `ZM` turned on, the library took it for another zone's power-on and held for the fixed 8 s, and `MV20` sent then was ignored again.
+- **After the late `PWON`:** `MUON` sent 0.9 s after it was confirmed.
+- **Fix:** a `PWON` within 2 s of leaving standby no longer ends the hold, and an early `PWON` followed by `ZMON` counts as a power-on from standby (section 4).
+- **Input:** the receiver again came up reporting `SAT/CBL` with Stereo in Music, the third time in three power-ons from Media Player. `SIMPLAY` brought back Movie with Dolby Surround.
 
 ### Network sources
 

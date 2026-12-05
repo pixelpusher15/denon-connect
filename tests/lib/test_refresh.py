@@ -210,9 +210,30 @@ async def test_commands_wait_for_pwon_after_power_on(
     # Live, 2026-12-05: MV20 8 s after ZMON was ignored; MUON just after
     # the unasked PWON was confirmed.
     monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
     assert await off.set_power(True) is True
     mute = asyncio.create_task(off.set_mute(True))
     await asyncio.sleep(0.3)
+    assert "MUON" not in standby.received
+    standby.change("PWON")
+    async with asyncio.timeout(1):
+        assert await mute is True
+
+
+async def test_an_early_pwon_doesnt_end_the_hold(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live, 2026-12-05: PWON 0.1 s after ZMON was sent, before its echo,
+    # then again 9.1 s after the echo; MV20 sent at 8 s was ignored.
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.05)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.3)
+    standby.change("PWON")
+    standby.change("ZMON")
+    await asyncio.sleep(0.05)
+    mute = asyncio.create_task(off.set_mute(True))
+    standby.change("PWON")  # Too soon to be the end of start-up.
+    await asyncio.sleep(0.5)
     assert "MUON" not in standby.received
     standby.change("PWON")
     async with asyncio.timeout(1):
@@ -246,8 +267,9 @@ async def test_with_another_zone_on_there_is_no_pwon_to_wait_for(
 ) -> None:
     monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
     monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.3)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
     standby.change("PWON")  # Zone 2 turned it on.
-    await asyncio.sleep(0.05)
+    await asyncio.sleep(0.2)
     standby.change("ZMON")
     await asyncio.sleep(0.05)
     before = asyncio.get_running_loop().time()
