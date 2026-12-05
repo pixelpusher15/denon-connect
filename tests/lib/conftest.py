@@ -13,6 +13,8 @@ def fast_spacing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Drop the 50 ms minimum between commands. Real receivers need it; the fake doesn't."""
     monkeypatch.setattr("pydenonconnect.connection.MIN_SPACING", 0.0)
     monkeypatch.setattr("pydenonconnect.connection.POWER_ON_WAIT", 0.05)
+    # Re-reads after a change wait for a real receiver to settle; the fake doesn't need to.
+    monkeypatch.setattr("pydenonconnect.client.REFRESH_DELAY", 0.05)
 
 
 @pytest.fixture

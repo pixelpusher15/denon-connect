@@ -215,6 +215,18 @@ Also defined but outside our needs: `event/groups_changed` (the spec's own revis
 11. Idle timeout: how long an unused socket survives with and without `heart_beat`.
 12. Character encoding of titles with non-ASCII text.
 
+## How `pydenonconnect` uses it
+
+`lib/pydenonconnect/heos.py` follows section 6. Choices the spec left open:
+
+- Replies are matched by command name and the echoed `pid`, one command in flight at a time, with a 5 s timeout. A second "command under process" doesn't restart it.
+- `&`, `=` and `%` are decoded in payload strings as well as in `message`, since the spec says these fields are encoded; other escapes such as `%20` in an image URL are left alone.
+- The player is chosen by serial, then by the record's `ip` field, then as the only player. It's resolved on every connection and on `players_changed`, never cached.
+- With no line for 60 s it sends `heart_beat` and reconnects if that gets no reply. Reconnects back off from 1 s to 60 s.
+- Play state, repeat and shuffle change only from events, not from a command's reply, which just echoes what was sent. Whether the CLI sends events for this connection's own commands is still to check on the receiver.
+- On disconnect, now playing is cleared, so stale data never shows.
+- Home Assistant shows HEOS data only while the telnet input is `NET`.
+
 ## Live check on the AVR-X3700H (2026-12-01)
 
 Queries only, plus `register_for_change_events`, on firmware 3.139.175 \[LIVE-A\].

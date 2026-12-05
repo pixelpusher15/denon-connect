@@ -35,6 +35,12 @@ ENABLED_SETTINGS: Final = frozenset(
         "treble",
         "dialog_control",
         "sleep_timer",
+        "speaker_preset",
+        "center_level",
+        "subwoofer_level",
+        "subwoofer_2_level",
+        "subwoofer_3_level",
+        "subwoofer_4_level",
     }
 )
 

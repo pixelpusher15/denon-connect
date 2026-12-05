@@ -12,10 +12,29 @@ import contextlib
 import json
 from pathlib import Path
 
-from pydenonconnect.parser import parse
+from pydenonconnect.parser import op_entry, parse
 from pydenonconnect.protocol import db_to_volume, volume_to_db
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+# Sound mode commands -> (display name, what MS then reports), from the
+# X3700H with a PCM 2.0 input (docs/PROTOCOL.md section 3.4).
+SOUND_MODES = {
+    "MSSTEREO": ("Stereo", "STEREO"),
+    "MSDOLBY DIGITAL": ("Dolby Audio - Dolby Surround", "DOLBY AUDIO-DSUR"),
+    "MSDTS SURROUND": ("DTS Neural:X", "NEURAL:X"),
+    "MSMCH STEREO": ("Multi Ch Stereo", "MCH STEREO"),
+    "MSMONO MOVIE": ("Mono Movie", "MONO MOVIE"),
+    "MSVIRTUAL": ("Virtual", "VIRTUAL"),
+    "MSROCK ARENA": ("Rock Arena", "ROCK ARENA"),
+    "MSJAZZ CLUB": ("Jazz Club", "JAZZ CLUB"),
+    "MSMATRIX": ("Matrix", "MATRIX"),
+    "MSVIDEO GAME": ("Video Game", "VIDEO GAME"),
+    "MSDIRECT": ("Direct", "DIRECT"),
+    "MSPURE DIRECT": ("Pure Direct", "PURE DIRECT"),
+}
+GROUPS = {"MSMOVIE": "MOV", "MSMUSIC": "MUS", "MSGAME": "GAM"}
 
 
 def _prefix(query: str) -> str:
@@ -93,6 +112,11 @@ class FakeReceiver:
         for writer in self._writers:
             writer.write(line.encode() + b"\r")
 
+    def change(self, line: str) -> None:
+        """Change a value as the remote or front panel would: report it and keep it."""
+        self._remember(line)
+        self.push(line)
+
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._writers.append(writer)
         buffer = b""
@@ -124,7 +148,9 @@ class FakeReceiver:
         lines = [echo]
         if line.startswith("MS") and not line.startswith("MSQUICK"):
             # FY23 rule F: a sound mode change reports the old mode first.
-            lines = [*self.replies.get("MS?", [])[:1], echo]
+            old = self.replies.get("MS?", [])[:1]
+            echo = self._select_mode(line)
+            lines = [*old, echo]
         data = b"".join(item.encode() + b"\r" for item in lines)
         delay = self.echo_delay.get(line, 0.0)
         loop = asyncio.get_running_loop()
@@ -145,6 +171,28 @@ class FakeReceiver:
         if line.startswith("MS"):
             return False
         return any(line in lines for lines in self.replies.values())
+
+    def _select_mode(self, command: str) -> str:
+        """Select a sound mode or group and return the MS line the receiver reports."""
+        if command in GROUPS:
+            self.replies["SSSMG ?"] = [f"SSSMG {GROUPS[command]}"]
+            return self.replies.get("MS?", ["MSSTEREO"])[0]
+        listed = self.replies.get("OPSML ?", [])
+        entries = sorted(line for line in listed if line != "OPSML END")
+        modes = [op_entry(line.removeprefix("OPSML "), grouped=False) for line in entries]
+        current = next((i for i, (_, _, selected, _) in enumerate(modes) if selected), 0)
+        if command in ("MSRIGHT", "MSLEFT"):
+            index = (current + (1 if command == "MSRIGHT" else -1)) % len(modes)
+            name = modes[index][3]
+            reported = next(
+                (status for mode, status in SOUND_MODES.values() if mode == name), name.upper()
+            )
+        else:
+            name, reported = SOUND_MODES.get(command, (command[2:].title(), command[2:]))
+        self.replies["OPSML ?"] = [
+            f"OPSML {index:02d}{int(mode == name)}{mode}" for _, index, _, mode in modes
+        ] + ["OPSML END"]
+        return f"MS{reported}"
 
     def _step_volume(self, line: str) -> str:
         """Answer MVUP and MVDOWN the way the receiver does: with the new volume."""

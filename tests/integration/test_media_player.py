@@ -10,7 +10,13 @@ from homeassistant.components.media_player import (
     ATTR_INPUT_SOURCE_LIST,
     ATTR_MEDIA_VOLUME_LEVEL,
     ATTR_MEDIA_VOLUME_MUTED,
+    ATTR_SOUND_MODE,
+    ATTR_SOUND_MODE_LIST,
+    SERVICE_SELECT_SOUND_MODE,
     SERVICE_SELECT_SOURCE,
+)
+from homeassistant.components.media_player import (
+    DATA_COMPONENT as MP_COMPONENT,
 )
 from homeassistant.components.media_player import (
     DOMAIN as MP,
@@ -154,3 +160,53 @@ async def test_command_while_disconnected_says_so(
     ):
         await call(hass, SERVICE_VOLUME_MUTE, is_volume_muted=True)
     assert error.value.translation_key == "not_connected"
+
+
+async def test_sound_modes_from_the_receivers_list(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    state = hass.states.get(ENTITY)
+    assert state.attributes[ATTR_SOUND_MODE] == "Dolby Atmos/DSur"
+    # Modes with a known command, plus the selected one so it always shows.
+    assert state.attributes[ATTR_SOUND_MODE_LIST] == [
+        "Stereo",
+        "Dolby Atmos/DSur",
+        "Multi Ch Stereo",
+        "Mono Movie",
+        "Virtual",
+    ]
+
+
+async def test_select_sound_mode(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    await call(hass, SERVICE_SELECT_SOUND_MODE, sound_mode="Stereo")
+    assert "MSSTEREO" in fake.received
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY)
+    assert state.attributes[ATTR_SOUND_MODE] == "Stereo"
+    assert state.attributes["sound_mode_raw"] == "STEREO"
+
+
+async def test_a_mode_with_no_known_command_says_so(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    # Home Assistant may refuse a mode outside the list itself; either way
+    # nothing is sent and the error is a validation error.
+    sent = len(fake.received)
+    for mode in ("Dolby Audio - Dolby TrueHD", "Rock Arena"):
+        with pytest.raises(ServiceValidationError):
+            await call(hass, SERVICE_SELECT_SOUND_MODE, sound_mode=mode)
+    assert len(fake.received) == sent
+
+
+async def test_sound_mode_errors_are_translated(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    player = hass.data[MP_COMPONENT].get_entity(ENTITY)
+    with pytest.raises(ServiceValidationError) as error:
+        await player.async_select_sound_mode("Dolby Audio - Dolby TrueHD")
+    assert error.value.translation_key == "no_sound_mode_command"
+    with pytest.raises(ServiceValidationError) as error:
+        await player.async_select_sound_mode("Rock Arena")
+    assert error.value.translation_key == "sound_mode_not_offered"

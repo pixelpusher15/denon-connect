@@ -115,6 +115,7 @@ async def test_connection_closes_when_home_assistant_stops(
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
     await hass.async_block_till_done()
     assert not receiver.connected
+    assert not entry.runtime_data.heos.available
 
 
 class _UnreachableReceiver:

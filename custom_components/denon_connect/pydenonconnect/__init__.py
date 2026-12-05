@@ -1,6 +1,6 @@
 """Async client for the IP control protocol of Denon and Marantz AV receivers."""
 
-from .client import CommandTimeoutError, Receiver
+from .client import CommandTimeoutError, Receiver, SoundModeError
 from .connection import NotConnectedError
 from .device_info import DeviceInfo, DeviceInfoError, fetch_device_info, parse_device_info
 from .parser import Event, Kind, Zone, parse
@@ -30,6 +30,7 @@ __all__ = [
     "Setting",
     "SettingBlockedError",
     "SoundMode",
+    "SoundModeError",
     "State",
     "SwitchSetting",
     "Zone",

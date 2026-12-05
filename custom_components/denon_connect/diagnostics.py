@@ -38,6 +38,11 @@ async def async_get_config_entry_diagnostics(
             "device": info,
             "connected": data.receiver.connected,
             "state": data.receiver.state.snapshot(),
+            "heos": {
+                "available": data.heos.available,
+                "pid": data.heos.pid,
+                "now_playing": asdict(data.heos.now_playing),
+            },
         },
         TO_REDACT,
     )

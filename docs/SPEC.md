@@ -44,10 +44,10 @@ State flows one way: receiver lines become typed events, the state model updates
 - One persistent telnet connection per receiver, with a send queue that spaces commands and a reconnect loop with backoff.
 - A parser that turns every line into a typed event, keeping unknown lines in a ring buffer for diagnostics.
 - A state model per zone, plus receiver-wide state (signal info, speaker preset, levels, capabilities).
-- A full resync routine (the ordered list of queries in the protocol section), run on connect and after anything that changes many values at once, such as a speaker preset switch. Today it runs on connect and after `set_speaker_preset()`; re-reading after a preset, input, sound mode or signal change made elsewhere is milestone 4 work.
+- A full resync routine (the ordered list of queries in the protocol section), run on connect and after anything that changes many values at once, such as a speaker preset switch. Changes the receiver reports from anywhere start a re-read of what they affect (`REFRESH_ON` in `client.py`, `docs/PROTOCOL.md` section 4).
 - Command helpers that return only after the matching echo arrives, or raise a timeout error the integration turns into a clear message.
 - Model capability detection, from the HTTP device info or the receiver's own lists, so features are offered only where they exist.
-- An optional HEOS CLI client on port 1255 for now-playing and transport on network sources (`docs/protocol/HEOS.md`). It finds the receiver's HEOS player by serial number, uses its own connection, and never signs in, groups or reboots. If HEOS is unreachable, everything else keeps working and the now-playing fields stay empty.
+- An optional HEOS CLI client on port 1255 for now-playing and transport on network sources (`heos.py`, `docs/protocol/HEOS.md`). It finds the receiver's HEOS player by serial number, uses its own connection, and never signs in, groups or reboots. If HEOS is unreachable, everything else keeps working and the now-playing fields stay empty.
 
 **Integration responsibilities**
 
@@ -78,7 +78,7 @@ denon-connect/
   hacs.json  pyproject.toml  README.md  LICENSE
 ```
 
-The `binary_sensor`, `button` and `remote` platforms and `services.yaml` aren't written yet.
+The `binary_sensor` and `remote` platforms aren't written yet.
 
 While the library is unpublished, the integration vendors a committed copy inside `custom_components/denon_connect/`, because HACS installs only what is in that folder or in a release zip. `tools/vendor_lib.py` refreshes it.
 
@@ -107,7 +107,7 @@ Everything runs over one telnet connection on port 23, plus a few HTTP reads at 
 - Levels (`CV`, `PSCLV`, `PSSWL`, `PSSWL2`): 38 to 62, 50 = 0 dB, same half-step rule (`575` = +7.5 dB).
 - LFE: `PSLFE 05` means -5 dB (digits are attenuation). The custom integration has this backwards.
 
-**Full sync on connect** runs in nine ordered groups (core state, zones, source and mode lists, signal info, speakers, Audyssey, tone and surround, video, system); the exact query list is in `docs/PROTOCOL.md` section 4. Re-reading on triggers isn't built yet; it's milestone 4 work. Only `set_speaker_preset()` resyncs today, so a preset change from the remote or the Denon app isn't re-read. The planned triggers: a speaker preset change re-reads everything; a source or sound mode change re-reads signal info, speakers and the current mode list; an `OPSMLALL` push triggers `OPSML ?`.
+**Full sync on connect** runs in nine ordered groups (core state, zones, source and mode lists, signal info, speakers, Audyssey, tone and surround, video, system); the exact query list is in `docs/PROTOCOL.md` section 4. Changes are re-read from wherever they're made: a speaker preset change re-reads everything; an input change re-reads signal info, speakers, Audyssey, surround and video; a sound mode change re-reads signal info, speakers and the current mode list; a changed `OPSMLALL` list triggers `OPSML ?`.
 
 **Sound modes that need special handling** (verified on 2-channel PCM)
 
@@ -194,7 +194,13 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 1. **Library core:** connection, parser, state model, resync, recorded fixtures from the X3700H. No HA code yet. Done: `lib/pydenonconnect/`, tested against the eight recorded states with a fake receiver.
 2. **Integration skeleton:** config flow, device, media player, sensors for signal info, diagnostics. Installable through HACS from the GitHub repo. Done: running on the test install beside the old integrations.
 3. **Settings:** all selects, numbers and switches from the parity checklist, with availability rules. Done for every setting with a set command in Denon's documents, plus LFE low-pass, subwoofer mode, muting level and volume scale, whose commands were verified on the X3700H (`lib/pydenonconnect/settings.py`). 69 entities across the recorded states, 21 enabled by default. Which settings the receiver reports depends on its state (`CV` lists only the channels playing, and some queries go unanswered in standby), so the integration keeps every setting it has seen in the entity registry and adds entities for settings that appear later. Most settings were changed and restored on the receiver; the 12 V trigger and quick select weren't tested, and several weren't reached. The results, including the Direct mode rule and the All Zone Stereo stall, are in `docs/PROTOCOL.md` section 6. Still open: speaker sizes, distances and crossovers, which Audyssey sets and which weren't changed for fear of undoing the calibration; the volume limit, whose value set isn't known; the graphic EQ bands and HDMI setup items, which need the web API on port 10443; and zone 2 settings, which move to milestone 5 with the zone devices.
-4. **New capabilities:** speaker presets, levels, sound mode mapping, services, and now-playing for network sources through a small HEOS CLI client. The main media player shows title, artist, album, art, position and duration on HEOS, Spotify Connect, AirPlay and other network sources, with play, pause, stop, next and previous, plus shuffle and repeat where the receiver supports them. Volume and mute stay on telnet. The read-only HEOS check on the test unit is done (see open questions). Also re-reading state after a speaker preset, input, sound mode or signal change made outside Home Assistant (today only `set_speaker_preset()` resyncs), and the center and subwoofer level adjust (`PSSWL` carries both on/off and a level on one code, FY21 row 438).
+4. **New capabilities:** speaker presets, levels, sound mode mapping, services, and now-playing for network sources through a small HEOS CLI client. Built, and tested against the fake receiver and a fake HEOS CLI; not yet checked on the receiver:
+   - Speaker preset select; a preset change from anywhere re-reads everything, and the select returns once that's done.
+   - Center and subwoofer level adjust (`PSCLV`, `PSSWL`, `PSSWL2`, and `PSSWL3`/`PSSWL4` where reported), −12 to +12 dB in half steps. On the X3700H, `PSSWL` takes `00` or 38 to 62 and `00` means off [S21 row 30]; the `PSSWL ON`/`OFF` commands are listed only for FY17 to FY20 models, so the level reads unknown while off.
+   - Sound mode select on the media player, named as the receiver lists the modes (`OPSML`), with the commands in `lib/pydenonconnect/sound_modes.py`. Only names with a verified or documented command are offered; the rest are reached with the next and previous sound mode buttons. A sound mode group select (Movie, Music, Game, Pure).
+   - Re-reading after a preset, input, sound mode or signal change made anywhere.
+   - `send_command` (admin only, optional reply) and `resync` actions, and a diagnostic button to read everything again.
+   - Now playing on the network input (`NET`) from HEOS: title, artist, album, art, position and duration, with play, pause, stop, next, previous, shuffle and repeat. Volume and mute stay on telnet. Bluetooth isn't included until checked.
 5. **Zones, discovery and polish:** zones 2/3, SSDP, options flow, translations, README.
 6. **Switch-over:** the test install moved to the new integration, old integrations removed, version 1.0.0 tagged.
 

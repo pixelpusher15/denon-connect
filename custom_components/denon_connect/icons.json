@@ -16,6 +16,33 @@
       "sound_mode": {
         "default": "mdi:surround-sound"
       }
+    },
+    "button": {
+      "next_sound_mode": {
+        "default": "mdi:skip-next-circle-outline"
+      },
+      "previous_sound_mode": {
+        "default": "mdi:skip-previous-circle-outline"
+      },
+      "resync": {
+        "default": "mdi:refresh"
+      }
+    },
+    "select": {
+      "speaker_preset": {
+        "default": "mdi:speaker-multiple"
+      },
+      "sound_mode_group": {
+        "default": "mdi:surround-sound"
+      }
+    }
+  },
+  "services": {
+    "send_command": {
+      "service": "mdi:console-line"
+    },
+    "resync": {
+      "service": "mdi:refresh"
     }
   }
 }

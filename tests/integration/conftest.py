@@ -18,6 +18,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.denon_connect.const import DOMAIN
 from custom_components.denon_connect.pydenonconnect import Receiver, parse_device_info
+from custom_components.denon_connect.pydenonconnect.heos import HeosClient
+from fake_heos import FakeHeos
 from fake_receiver import FakeReceiver
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "x3700h"
@@ -62,14 +64,27 @@ async def fake(socket_enabled: None, fixture_state: str) -> AsyncIterator[FakeRe
 
 
 @pytest.fixture
-def patch_receiver(fake: FakeReceiver) -> Iterator[None]:
-    """Point the integration at the fake receiver and its recorded device info."""
+async def fake_heos(socket_enabled: None) -> AsyncIterator[FakeHeos]:
+    """The receiver's HEOS CLI, playing a song."""
+    server = FakeHeos()
+    await server.start()
+    yield server
+    await server.stop()
+
+
+@pytest.fixture
+def patch_receiver(fake: FakeReceiver, fake_heos: FakeHeos) -> Iterator[None]:
+    """Point the integration at the fake receiver, its HEOS CLI and its device info."""
 
     def factory(host: str, **_: Any) -> Receiver:
         return Receiver("127.0.0.1", fake.port, command_timeout=0.5)
 
+    def heos_factory(host: str, **kwargs: Any) -> HeosClient:
+        return HeosClient("127.0.0.1", port=fake_heos.port, command_timeout=1.0, **kwargs)
+
     with (
         patch("custom_components.denon_connect.Receiver", factory),
+        patch("custom_components.denon_connect.HeosClient", heos_factory),
         patch(
             "custom_components.denon_connect.fetch_device_info",
             AsyncMock(return_value=INFO),

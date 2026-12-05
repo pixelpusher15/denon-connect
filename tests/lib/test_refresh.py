@@ -1,0 +1,283 @@
+"""Re-reading after changes, speaker presets, level adjust and sound modes."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+
+import pytest
+
+import fake_receiver
+from fake_receiver import FakeReceiver
+from pydenonconnect import CommandTimeoutError, Receiver, SoundModeError, parse
+from pydenonconnect.client import _answers
+from pydenonconnect.settings import NUMBERS, SPEAKER_PRESET, available_settings
+from pydenonconnect.sound_modes import SOUND_MODE_COMMANDS, command_for
+
+
+def number(key: str):  # type: ignore[no-untyped-def]
+    return next(setting for setting in NUMBERS if setting.key == key)
+
+
+async def settle(client: Receiver) -> None:
+    """Let pushed lines arrive and any re-read they start finish."""
+    await asyncio.sleep(0.1)
+    await client.wait_refreshed()
+
+
+@pytest.fixture
+async def spotify() -> AsyncIterator[FakeReceiver]:
+    """Network stereo in the Music group, Dolby Surround selected."""
+    fake = FakeReceiver("heos-spotify")
+    await fake.start()
+    yield fake
+    await fake.stop()
+
+
+@pytest.fixture
+async def music(spotify: FakeReceiver) -> AsyncIterator[Receiver]:
+    receiver = Receiver("127.0.0.1", spotify.port, command_timeout=0.5, spacing=0.0)
+    await receiver.connect(timeout=10)
+    yield receiver
+    await receiver.close()
+
+
+# Re-reads started by changes made elsewhere (docs/PROTOCOL.md section 4).
+
+
+async def test_the_first_sync_starts_no_re_read(client: Receiver, fake: FakeReceiver) -> None:
+    await settle(client)
+    assert fake.received.count("SSLEV ?") == 1
+    assert fake.received.count("OPSML ?") == 1
+
+
+async def test_a_preset_change_reads_everything_again(client: Receiver, fake: FakeReceiver) -> None:
+    fake.change("SPPR 2")
+    await settle(client)
+    assert client.state.speaker_preset() == 2
+    assert fake.received.count("SSLEV ?") == 2
+    assert fake.received.count("MNMEN?") == 2
+
+
+async def test_an_input_change_reads_what_the_input_stores(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.change("SIGAME")
+    await settle(client)
+    for query in ("SSINFAISSIG ?", "SSLEV ?", "PSMULTEQ: ?", "PSDELAY ?", "PV?"):
+        assert fake.received.count(query) == 2, query
+    for query in ("PW?", "SSFUN ?", "DIM ?"):
+        assert fake.received.count(query) == 1, query
+
+
+async def test_a_sound_mode_change_reads_the_mode_list_and_channels(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.change("MSSTEREO")
+    await settle(client)
+    for query in ("OPSML ?", "SYSMI ?", "CV?"):
+        assert fake.received.count(query) == 2, query
+    assert fake.received.count("PSDELAY ?") == 1
+
+
+async def test_a_signal_change_reads_the_mode_lists(client: Receiver, fake: FakeReceiver) -> None:
+    fake.change("SSINFAISFSV 44K")
+    await settle(client)
+    assert fake.received.count("OPSMLALL ?") == 2
+    assert fake.received.count("OPSML ?") == 2
+
+
+async def test_changes_that_arrive_together_are_read_once(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.change("SIGAME")
+    fake.change("MSSTEREO")
+    await settle(client)
+    assert fake.received.count("SYSMI ?") == 2
+
+
+async def test_the_repeated_mode_list_starts_no_re_read(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    # The receiver re-sends OPSMLALL every few seconds while playing.
+    for line in fake.replies["OPSMLALL ?"]:
+        fake.push(line)
+    await settle(client)
+    assert fake.received.count("OPSML ?") == 1
+
+
+async def test_a_changed_mode_list_reads_the_current_one(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.push("OPSMLALL MOV010Stereo")
+    fake.push("OPSMLALL MOV021Dolby Audio - Dolby TrueHD")
+    fake.push("OPSMLALL END")
+    await settle(client)
+    assert fake.received.count("OPSML ?") == 2
+
+
+async def test_a_zone2_input_change_reads_nothing(client: Receiver, fake: FakeReceiver) -> None:
+    fake.change("Z2GAME")
+    await settle(client)
+    assert fake.received.count("PSDELAY ?") == 1
+
+
+async def test_a_drop_during_a_re_read_is_quiet(
+    client: Receiver, fake: FakeReceiver, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake.lag = 0.3
+    fake.change("SIGAME")
+    await asyncio.sleep(0.15)
+    await fake.drop()
+    await client.wait_refreshed()
+    fake.lag = 0.0
+    await asyncio.wait_for(client.synced.wait(), timeout=10)
+    assert "Traceback" not in caplog.text
+
+
+async def test_close_stops_a_re_read(client: Receiver, fake: FakeReceiver) -> None:
+    fake.change("SPPR 2")
+    await asyncio.sleep(0.1)
+    await client.close()
+    assert client._refresh_task is not None and client._refresh_task.done()
+
+
+def test_the_answer_to_a_query_is_its_code_or_list_end() -> None:
+    assert _answers("MNMEN?")(parse("MNMEN OFF"))
+    assert not _answers("OPSML ?")(parse("OPSML 010Stereo"))
+    assert not _answers("OPSML ?")(parse("OPSMLALL END"))
+    assert _answers("OPSML ?")(parse("OPSML END"))
+    # A query whose stem isn't a code on its own matches by prefix.
+    assert _answers("PV?")(parse("PVOFF"))
+
+
+# Speaker presets and level adjust.
+
+
+async def test_a_preset_switch_returns_after_the_re_read(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    assert await client.set_speaker_preset(2) == 2
+    assert "SPPR 2" in fake.received
+    assert fake.received.count("SSLEV ?") == 2
+    assert client._refresh_task is not None and client._refresh_task.done()
+
+
+async def test_the_current_preset_isnt_sent(client: Receiver, fake: FakeReceiver) -> None:
+    sent = len(fake.received)
+    assert await client.set_speaker_preset(1) == 1
+    assert len(fake.received) == sent
+
+
+def test_the_preset_is_a_select() -> None:
+    assert SPEAKER_PRESET.encode_option("preset_2", parse_state("SPPR 1")) == "2"
+    assert SPEAKER_PRESET.read(parse_state("SPPR 2")) == "preset_2"
+
+
+def parse_state(*lines: str):  # type: ignore[no-untyped-def]
+    from pydenonconnect import State
+
+    state = State()
+    for line in lines:
+        state.apply(parse(line))
+    return state
+
+
+async def test_center_level_keeps_half_steps(client: Receiver, fake: FakeReceiver) -> None:
+    assert await client.set_setting(number("center_level"), 7.5) == "575"
+    assert fake.received[-1] == "PSCLV 575"
+
+
+async def test_subwoofer_levels_come_from_the_receiver(client: Receiver) -> None:
+    found = {setting.key for setting in available_settings(client.state)}
+    assert {"subwoofer_level", "subwoofer_2_level"} <= found
+    assert number("subwoofer_level").read(client.state) == 2.0  # PSSWL 52
+    assert number("subwoofer_2_level").read(client.state) == 5.5  # PSSWL2 555
+
+
+def test_a_subwoofer_level_of_00_is_off_and_reads_unknown() -> None:
+    assert number("subwoofer_level").read(parse_state("PSSWL 00")) is None
+    assert number("subwoofer_level").encode(-12) == "38"
+
+
+# Sound modes, named as the receiver lists them.
+
+
+async def test_the_mode_list_and_selection_come_from_opsml(music: Receiver) -> None:
+    assert music.sound_mode() == "Dolby Audio - Dolby Surround"
+    assert music.sound_mode_list() == [
+        "Stereo",
+        "Dolby Audio - Dolby Surround",
+        "DTS Neural:X",
+        "Multi Ch Stereo",
+        "Rock Arena",
+        "Jazz Club",
+        "Matrix",
+        "Virtual",
+    ]
+
+
+async def test_selecting_a_mode_sends_the_command_that_works(
+    music: Receiver, spotify: FakeReceiver
+) -> None:
+    assert await music.set_sound_mode("DTS Neural:X") == "DTS Neural:X"
+    assert "MSDTS SURROUND" in spotify.received
+    assert music.state.get("MS") == "NEURAL:X"
+
+
+async def test_the_current_mode_isnt_sent(music: Receiver, spotify: FakeReceiver) -> None:
+    sent = len(spotify.received)
+    assert await music.set_sound_mode("Dolby Audio - Dolby Surround") == (
+        "Dolby Audio - Dolby Surround"
+    )
+    assert len(spotify.received) == sent
+
+
+async def test_a_mode_not_offered_now_is_refused(music: Receiver) -> None:
+    with pytest.raises(SoundModeError, match="not offered"):
+        await music.set_sound_mode("Mono Movie")  # Movie group only
+
+
+async def test_a_mode_with_no_known_command_is_refused(client: Receiver) -> None:
+    # Dolby TrueHD input: the native decode mode has no verified command yet.
+    assert "Dolby Audio - Dolby TrueHD" in client.sound_mode_list()
+    with pytest.raises(SoundModeError, match="no known command"):
+        await client.set_sound_mode("Dolby Audio - Dolby TrueHD")
+
+
+async def test_an_ignored_mode_change_times_out(
+    music: Receiver, spotify: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.SOUND_MODE_TIMEOUT", 0.3)
+    spotify.ignored.add("MSSTEREO")
+    with pytest.raises(CommandTimeoutError):
+        await music.set_sound_mode("Stereo")
+
+
+async def test_next_and_previous_mode(music: Receiver, spotify: FakeReceiver) -> None:
+    assert await music.next_sound_mode() == "DTS Neural:X"
+    assert await music.previous_sound_mode() == "Dolby Audio - Dolby Surround"
+    assert spotify.received.count("MSRIGHT") == 1
+    assert spotify.received.count("MSLEFT") == 1
+
+
+async def test_selecting_a_group_reads_it_back(music: Receiver, spotify: FakeReceiver) -> None:
+    assert await music.set_sound_mode_group("MOV") == "MOV"
+    assert "MSMOVIE" in spotify.received
+    sent = len(spotify.received)
+    assert await music.set_sound_mode_group("MOV") == "MOV"
+    assert len(spotify.received) == sent
+
+
+async def test_a_group_that_doesnt_change_raises(
+    music: Receiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(fake_receiver.GROUPS, "MSGAME", "MUS")
+    with pytest.raises(CommandTimeoutError):
+        await music.set_sound_mode_group("GAM")
+
+
+def test_every_listed_command_is_a_sound_mode_command() -> None:
+    assert command_for("Stereo") == "MSSTEREO"
+    assert command_for("Dolby Atmos/DSur") is None
+    assert all(command.startswith("MS") for command in SOUND_MODE_COMMANDS.values())

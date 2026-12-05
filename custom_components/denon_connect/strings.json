@@ -64,6 +64,21 @@
       },
       "channel_level": {
         "name": "{channel} trim"
+      },
+      "center_level": {
+        "name": "Center level"
+      },
+      "subwoofer_level": {
+        "name": "Subwoofer level"
+      },
+      "subwoofer_2_level": {
+        "name": "Subwoofer 2 level"
+      },
+      "subwoofer_3_level": {
+        "name": "Subwoofer 3 level"
+      },
+      "subwoofer_4_level": {
+        "name": "Subwoofer 4 level"
       }
     },
     "select": {
@@ -323,6 +338,22 @@
           "relative": "Relative (dB)",
           "absolute": "Absolute (0-98)"
         }
+      },
+      "speaker_preset": {
+        "name": "Speaker preset",
+        "state": {
+          "preset_1": "Preset 1",
+          "preset_2": "Preset 2"
+        }
+      },
+      "sound_mode_group": {
+        "name": "Sound mode group",
+        "state": {
+          "movie": "Movie",
+          "music": "Music",
+          "game": "Game",
+          "pure": "Pure"
+        }
       }
     },
     "sensor": {
@@ -388,6 +419,17 @@
       "trigger": {
         "name": "Trigger {number}"
       }
+    },
+    "button": {
+      "next_sound_mode": {
+        "name": "Next sound mode"
+      },
+      "previous_sound_mode": {
+        "name": "Previous sound mode"
+      },
+      "resync": {
+        "name": "Read all settings again"
+      }
     }
   },
   "exceptions": {
@@ -418,11 +460,26 @@
     "effect_level_mode": {
       "message": "Effect level applies only in Rock Arena, Jazz Club, Mono Movie and Video Game."
     },
+    "entry_not_loaded": {
+      "message": "{title} isn't loaded."
+    },
     "hdmi_audio_tv": {
       "message": "This setting doesn't apply while HDMI audio out is set to the TV."
     },
     "hdmi_video": {
       "message": "The receiver ignored {command}. Video settings need an HDMI input playing below 4K, with video processing on."
+    },
+    "heos_no_reply": {
+      "message": "HEOS didn't answer in time."
+    },
+    "heos_not_available": {
+      "message": "The receiver's HEOS player isn't connected right now."
+    },
+    "heos_refused": {
+      "message": "HEOS refused the command: {detail}"
+    },
+    "invalid_command": {
+      "message": "That isn't a command line the receiver can take: {detail}"
     },
     "invalid_value": {
       "message": "That value isn't valid for this setting: {detail}"
@@ -460,6 +517,12 @@
     "needs_restorer_signal": {
       "message": "The receiver ignored {command}. Audio Restorer applies only to analog input or PCM at 44.1 or 48 kHz."
     },
+    "no_reply": {
+      "message": "No reply to {command} arrived before the timeout."
+    },
+    "no_sound_mode_command": {
+      "message": "Denon Connect doesn't know the command for {sound_mode} yet. Use the next or previous sound mode buttons to reach it."
+    },
     "not_confirmed": {
       "message": "The receiver didn't confirm {command}. It ignores commands that don't apply in its current state."
     },
@@ -478,6 +541,9 @@
     "report_only": {
       "message": "The receiver reports this input mode but can't be set to it."
     },
+    "sound_mode_not_offered": {
+      "message": "The receiver doesn't offer {sound_mode} for the current input and sound mode group."
+    },
     "speaker_virtualizer_mode": {
       "message": "Speaker Virtualizer applies only in Dolby Atmos and Dolby Surround sound modes."
     },
@@ -490,6 +556,9 @@
     "tone_control_off": {
       "message": "Bass and treble apply only while tone control is on."
     },
+    "unknown_entry": {
+      "message": "No Denon Connect receiver has the config entry ID {entry_id}."
+    },
     "unknown_source": {
       "message": "{source} isn't one of this receiver's sources."
     },
@@ -498,6 +567,40 @@
     },
     "wrong_device": {
       "message": "A different receiver answers at {host}. Set this entry up again for it."
+    }
+  },
+  "services": {
+    "send_command": {
+      "name": "Send command",
+      "description": "Sends a line in the receiver's IP control protocol, such as PSDELAY 120 or SSLEV ?. Optionally returns the reply.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "The receiver to send the command to."
+        },
+        "command": {
+          "name": "Command",
+          "description": "The line to send, without the carriage return."
+        },
+        "wait_for": {
+          "name": "Wait for",
+          "description": "Collect and return the lines that start with this text, such as SSLEV for SSLEV ?."
+        },
+        "timeout": {
+          "name": "Timeout",
+          "description": "How long to wait for the first reply line, in seconds."
+        }
+      }
+    },
+    "resync": {
+      "name": "Read all settings again",
+      "description": "Queries every value from the receiver again, as after a reconnect.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "The receiver to read."
+        }
+      }
     }
   }
 }
