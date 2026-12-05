@@ -204,11 +204,25 @@ async def off(standby: FakeReceiver) -> AsyncIterator[Receiver]:
     await receiver.close()
 
 
-async def test_commands_wait_after_power_on(
+async def test_commands_wait_for_pwon_after_power_on(
     off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Live, 2026-12-05: MUON 0.5 s after ZMON was ignored.
-    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.3)
+    # Live, 2026-12-05: MV20 8 s after ZMON was ignored; MUON just after
+    # the unasked PWON was confirmed.
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    assert await off.set_power(True) is True
+    mute = asyncio.create_task(off.set_mute(True))
+    await asyncio.sleep(0.3)
+    assert "MUON" not in standby.received
+    standby.change("PWON")
+    async with asyncio.timeout(1):
+        assert await mute is True
+
+
+async def test_without_pwon_commands_wait_out_the_limit(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 0.3)
     assert await off.set_power(True) is True
     assert await off.set_mute(True) is True
     on_at = standby.received_at[standby.received.index("ZMON")]
@@ -219,11 +233,26 @@ async def test_commands_wait_after_power_on(
 async def test_a_power_on_from_the_remote_holds_commands_too(
     off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.3)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 0.3)
     standby.change("ZMON")
     await asyncio.sleep(0.05)
     before = asyncio.get_running_loop().time()
     await off.set_mute(True)
+    assert asyncio.get_running_loop().time() - before >= 0.2
+
+
+async def test_with_another_zone_on_there_is_no_pwon_to_wait_for(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.3)
+    standby.change("PWON")  # Zone 2 turned it on.
+    await asyncio.sleep(0.05)
+    standby.change("ZMON")
+    await asyncio.sleep(0.05)
+    before = asyncio.get_running_loop().time()
+    async with asyncio.timeout(2):
+        await off.set_mute(True)
     assert asyncio.get_running_loop().time() - before >= 0.2
 
 

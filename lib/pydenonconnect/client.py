@@ -136,8 +136,12 @@ RAW_QUIET_TIME = 0.3
 SEND_TIMEOUT = 30.0
 # A sound mode change answers slowly (docs/PROTOCOL.md section 6).
 SOUND_MODE_TIMEOUT = 5.0
-# After the main zone turns on, the receiver ignores commands and some
-# queries for 5 to 7 s (docs/PROTOCOL.md section 6). Hold everything this long.
+# After the main zone turns on from standby, the receiver ignores commands
+# and queries until it reports PWON, 9 to 14 s later (docs/PROTOCOL.md
+# section 6). Hold everything until then, or at most this long.
+POWER_ON_TIMEOUT = 20.0
+# When another zone already had it on, there's no PWON to wait for: hold
+# this long instead. Not measured.
 POWER_ON_SETTLE = 8.0
 
 
@@ -211,8 +215,12 @@ class Receiver:
         self._resync_task: asyncio.Task[None] | None = None
         # Commands wait until this loop time while the receiver settles.
         self._hold_until = 0.0
-        # And until this time after the main zone turns on.
+        # And until this time after the main zone turns on,
         self._power_hold_until = 0.0
+        # or until PWON, when it was turned on from standby.
+        self._awaiting_power = False
+        # Wakes _settled when a hold ends early.
+        self._hold_ended = asyncio.Event()
         self._lines = 0
         # Re-reads waiting to run: queries, or every query when full.
         self._pending: set[str] = set()
@@ -489,7 +497,9 @@ class Receiver:
             delay = until - asyncio.get_running_loop().time()
             if delay <= 0:
                 return
-            await asyncio.sleep(delay)
+            self._hold_ended.clear()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._hold_ended.wait(), delay)
 
     async def set_speaker_preset(self, preset: int) -> int:
         """Switch speaker preset and return once every value is read again.
@@ -612,7 +622,14 @@ class Receiver:
         changes = self.state.apply(event)
         if (event.code, event.zone, before, event.value) == ("ZM", Zone.MAIN, "OFF", "ON"):
             # Turned on, here or anywhere else: hold commands while it starts up.
-            self._power_hold_until = asyncio.get_running_loop().time() + POWER_ON_SETTLE
+            self._awaiting_power = self.state.get("PW") != "ON"
+            hold = POWER_ON_TIMEOUT if self._awaiting_power else POWER_ON_SETTLE
+            self._power_hold_until = asyncio.get_running_loop().time() + hold
+        elif self._awaiting_power and (event.code, event.value) == ("PW", "ON"):
+            # Reported unasked once it has started up.
+            self._awaiting_power = False
+            self._power_hold_until = 0.0
+            self._hold_ended.set()
         for waiter in list(self._waiters):
             if waiter.armed and waiter.matches(event):
                 waiter.lines.append(line)
