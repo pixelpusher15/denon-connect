@@ -210,9 +210,9 @@ class FakeHeos:
             self._reply(client, command, "success", echo)
         elif command == "player/set_play_mode":
             self.repeat, self.shuffle = params["repeat"], params["shuffle"]
+            # The AVR-X3700H sends no repeat or shuffle event for a change
+            # made over the CLI itself, only the reply.
             self._reply(client, command, "success", echo)
-            self.event("repeat_mode_changed", pid=pid, repeat=self.repeat)
-            self.event("shuffle_mode_changed", pid=pid, shuffle=self.shuffle)
         else:
             self._reply(client, command, "fail", f"eid=1&text=Command not recognized.&{echo}")
 

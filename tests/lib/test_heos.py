@@ -292,7 +292,9 @@ async def test_a_state_change_reaches_listeners(client: HeosClient, fake: FakeHe
 async def test_set_play_mode_keeps_the_value_left_out(client: HeosClient, fake: FakeHeos) -> None:
     await client.set_play_mode(repeat="on_all")
     assert fake.received[-1] == "heos://player/set_play_mode?pid=101&repeat=on_all&shuffle=off"
-    await until(lambda: client.now_playing.repeat == "on_all")
+    # No event follows a change made over the CLI; the reply updates it.
+    assert client.now_playing.repeat == "on_all"
+    assert client.now_playing.shuffle is False
     await client.set_play_mode(shuffle=True)
     assert fake.received[-1] == "heos://player/set_play_mode?pid=101&repeat=on_all&shuffle=on"
     await until(lambda: client.now_playing.shuffle is True)

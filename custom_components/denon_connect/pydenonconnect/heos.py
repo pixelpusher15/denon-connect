@@ -272,6 +272,10 @@ class HeosClient:
             "player/set_play_mode",
             {"repeat": new_repeat, "shuffle": "on" if new_shuffle else "off"},
         )
+        # No repeat or shuffle event follows a change made over the CLI
+        # itself (docs/protocol/HEOS.md), so a success reply updates it here.
+        with self._changes():
+            self._now_playing = replace(self._now_playing, repeat=new_repeat, shuffle=new_shuffle)
 
     async def _player_command(
         self, command: str, params: Mapping[str, str | int] | None = None

@@ -47,6 +47,9 @@ def fast_spacing(monkeypatch: pytest.MonkeyPatch) -> None:
     connection = "custom_components.denon_connect.pydenonconnect.connection"
     monkeypatch.setattr(f"{connection}.MIN_SPACING", 0.0)
     monkeypatch.setattr(f"{connection}.POWER_ON_WAIT", 0.05)
+    # Nor the hold after power-on.
+    client = "custom_components.denon_connect.pydenonconnect.client"
+    monkeypatch.setattr(f"{client}.POWER_ON_SETTLE", 0.05)
 
 
 @pytest.fixture

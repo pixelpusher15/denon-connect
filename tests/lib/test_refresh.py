@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 import pytest
 
 import fake_receiver
+import pydenonconnect.client as client_module
 from fake_receiver import FakeReceiver
 from pydenonconnect import CommandTimeoutError, Receiver, SoundModeError, parse
 from pydenonconnect.client import _answers
@@ -151,6 +152,88 @@ def test_the_answer_to_a_query_is_its_code_or_list_end() -> None:
     assert _answers("PV?")(parse("PVOFF"))
 
 
+async def test_a_part_sent_mode_list_is_asked_for_again(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    # Live, 2026-12-05: a busy receiver sent only a list's tail.
+    modes = client.sound_mode_list()
+    fake.push("OPSML 060Jazz Club")
+    fake.push("OPSML END")
+    await settle(client)
+    assert fake.received.count("OPSML ?") == 2
+    assert client.sound_mode_list() == modes
+
+
+async def test_a_part_sent_mode_list_is_asked_for_once(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.replies["OPSML ?"] = ["OPSML 060Jazz Club", "OPSML END"]
+    fake.push("OPSML 060Jazz Club")
+    fake.push("OPSML END")
+    await settle(client)
+    await settle(client)
+    assert fake.received.count("OPSML ?") == 2
+
+
+async def test_placeholder_modes_are_listed_once(client: Receiver, fake: FakeReceiver) -> None:
+    # Live, 2026-12-05, in standby: slots with no signal all read Stereo.
+    for line in ("OPSML 010Stereo", "OPSML 020Stereo", "OPSML 031Stereo", "OPSML 040Virtual"):
+        fake.push(line)
+    fake.push("OPSML END")
+    await settle(client)
+    assert client.sound_mode_list() == ["Stereo", "Virtual"]
+    assert client.sound_mode() == "Stereo"
+
+
+# Power on.
+
+
+@pytest.fixture
+async def standby() -> AsyncIterator[FakeReceiver]:
+    fake = FakeReceiver("standby")
+    await fake.start()
+    yield fake
+    await fake.stop()
+
+
+@pytest.fixture
+async def off(standby: FakeReceiver) -> AsyncIterator[Receiver]:
+    receiver = Receiver("127.0.0.1", standby.port, command_timeout=0.5, spacing=0.0)
+    await receiver.connect(timeout=10)
+    yield receiver
+    await receiver.close()
+
+
+async def test_commands_wait_after_power_on(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live, 2026-12-05: MUON 0.5 s after ZMON was ignored.
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.3)
+    assert await off.set_power(True) is True
+    assert await off.set_mute(True) is True
+    on_at = standby.received_at[standby.received.index("ZMON")]
+    mute_at = standby.received_at[standby.received.index("MUON")]
+    assert mute_at - on_at >= 0.3
+
+
+async def test_a_power_on_from_the_remote_holds_commands_too(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.3)
+    standby.change("ZMON")
+    await asyncio.sleep(0.05)
+    before = asyncio.get_running_loop().time()
+    await off.set_mute(True)
+    assert asyncio.get_running_loop().time() - before >= 0.2
+
+
+async def test_power_off_holds_nothing(client: Receiver, fake: FakeReceiver) -> None:
+    assert await client.set_power(False) is False
+    before = asyncio.get_running_loop().time()
+    await client.set_mute(True)
+    assert asyncio.get_running_loop().time() - before < 0.3
+
+
 # Speaker presets and level adjust.
 
 
@@ -223,6 +306,30 @@ async def test_selecting_a_mode_sends_the_command_that_works(
     assert await music.set_sound_mode("DTS Neural:X") == "DTS Neural:X"
     assert "MSDTS SURROUND" in spotify.received
     assert music.state.get("MS") == "NEURAL:X"
+
+
+async def test_a_mode_change_waits_for_the_list_that_selects_it(
+    music: Receiver, spotify: FakeReceiver
+) -> None:
+    # Live, 2026-12-05: after the re-read asked for the list, the tail of an
+    # older one ended first, and the new list came a line every second or more.
+    spotify.lag = 0.3
+    change = asyncio.create_task(music.set_sound_mode("Multi Ch Stereo"))
+    async with asyncio.timeout(3):
+        while spotify.received.count("OPSML ?") < 2:  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+    for line in ("OPSML 070Matrix", "OPSML 081Virtual", "OPSML END"):
+        spotify.push(line)
+    assert await change == "Multi Ch Stereo"
+
+
+async def test_a_mode_list_that_never_comes_leaves_the_old_selection(
+    music: Receiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.SOUND_MODE_TIMEOUT", 0.2)
+    monkeypatch.setitem(client_module.REFRESH_ON, "MS", ("CV?",))
+    assert await music.set_sound_mode("Stereo") == "Dolby Audio - Dolby Surround"
+    assert music.state.get("MS") == "STEREO"
 
 
 async def test_the_current_mode_isnt_sent(music: Receiver, spotify: FakeReceiver) -> None:

@@ -223,7 +223,7 @@ Also defined but outside our needs: `event/groups_changed` (the spec's own revis
 - `&`, `=` and `%` are decoded in payload strings as well as in `message`, since the spec says these fields are encoded; other escapes such as `%20` in an image URL are left alone.
 - The player is chosen by serial, then by the record's `ip` field, then as the only player. It's resolved on every connection and on `players_changed`, never cached.
 - With no line for 60 s it sends `heart_beat` and reconnects if that gets no reply. Reconnects back off from 1 s to 60 s.
-- Play state, repeat and shuffle change only from events, not from a command's reply, which just echoes what was sent. Whether the CLI sends events for this connection's own commands is still to check on the receiver.
+- Play state changes only from events, not from a command's reply, which just echoes what was sent: `player_state_changed` follows this connection's own `set_play_state` too. Repeat and shuffle change from their events and from a successful `set_play_mode` reply, because the receiver sends no event for this connection's own `set_play_mode` (live test below).
 - On disconnect, now playing is cleared, so stale data never shows.
 - Home Assistant shows HEOS data only while the telnet input is `NET`.
 
@@ -241,5 +241,15 @@ Queries only, plus `register_for_change_events`, on firmware 3.139.175 \[LIVE-A\
 | Volume and mute | Off the network input, `get_volume` reads 0 and `get_mute` reads `on`. On `NET` the volume event carried 57, the receiver's master volume on its 0 to 98 scale, with the telnet mute. Keep volume and mute on telnet. |
 | Switching to `NET` | **Resumes playback** of the last track: `player_state_changed` to `play`, `player_now_playing_changed`, and a progress event with `duration` in milliseconds. Switching away sends `stop` and volume 0. Selecting the network input from Home Assistant will restart whatever played last. |
 | Events | None arrive until `register_for_change_events?enable=on`. With it, input changes produced the events above within about a second. |
+
+## Live test on the AVR-X3700H (2026-12-05)
+
+Transport through `pydenonconnect`, with Spotify on `NET`, restored afterwards \[LIVE-A\].
+
+| Command | What followed |
+| --- | --- |
+| `player/set_play_state` `play` from standby, on Media Player | Reply, then the receiver switched to `NET` by itself (telnet `SINET` about 3 s later) and played. |
+| `player/set_play_state` `pause`, `play`, `stop` | Reply, then `event/player_state_changed` within 0.1 s. Stop on a Spotify station gave `pause` then `stop`. |
+| `player/set_play_mode` | Reply echoing both values, and **no** `repeat_mode_changed` or `shuffle_mode_changed` event. |
 
 Items 1 and 2 are done (for `NSE`, only by listening: `docs/PROTOCOL.md` section 6). Items 5 and 8 are partly done: now-playing was read on Spotify and on a non-network input, but not on USB or Bluetooth; volume was compared, but not whether a HEOS set shows up on telnet or what a fixed `lineout` does. Items 3 (pid after a reboot), 4, 6, 7, 9, 10, 11 and 12 are still open.

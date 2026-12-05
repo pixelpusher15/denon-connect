@@ -69,7 +69,25 @@ def load_replies(state_dir: Path) -> dict[str, list[str]]:
                 if line not in replies[query]:
                     replies[query].append(line)
                 break
+    for query in ("OPSML ?", "OPSMLALL ?"):
+        if replies.get(query):
+            replies[query] = _whole_list(query, replies[query])
     return {query: lines for query, lines in replies.items() if lines}
+
+
+def _whole_list(query: str, lines: list[str]) -> list[str]:
+    """Put a sound mode list in index order, one line per index, then END.
+
+    Crediting lines to the latest query can start a list part way through,
+    and a list the receiver re-sends can repeat an index with a new flag.
+    """
+    code = _prefix(query)
+    grouped = code == "OPSMLALL"
+    entries: dict[int, str] = {}
+    for line in lines:
+        if line != f"{code} END":
+            entries.setdefault(op_entry(line.removeprefix(f"{code} "), grouped)[1], line)
+    return [entries[index] for index in sorted(entries)] + [f"{code} END"]
 
 
 class FakeReceiver:

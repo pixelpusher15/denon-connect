@@ -15,6 +15,8 @@ def fast_spacing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("pydenonconnect.connection.POWER_ON_WAIT", 0.05)
     # Re-reads after a change wait for a real receiver to settle; the fake doesn't need to.
     monkeypatch.setattr("pydenonconnect.client.REFRESH_DELAY", 0.05)
+    # And so does the hold after power-on.
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.05)
 
 
 @pytest.fixture

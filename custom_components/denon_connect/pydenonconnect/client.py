@@ -20,7 +20,7 @@ from .settings import (
     SwitchSetting,
 )
 from .sound_modes import GROUP_COMMANDS, NEXT_MODE, PREVIOUS_MODE, command_for
-from .state import Change, State
+from .state import ORDERED_LISTS, Change, State
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -136,6 +136,9 @@ RAW_QUIET_TIME = 0.3
 SEND_TIMEOUT = 30.0
 # A sound mode change answers slowly (docs/PROTOCOL.md section 6).
 SOUND_MODE_TIMEOUT = 5.0
+# After the main zone turns on, the receiver ignores commands and some
+# queries for 5 to 7 s (docs/PROTOCOL.md section 6). Hold everything this long.
+POWER_ON_SETTLE = 8.0
 
 
 class CommandTimeoutError(TimeoutError):
@@ -208,13 +211,15 @@ class Receiver:
         self._resync_task: asyncio.Task[None] | None = None
         # Commands wait until this loop time while the receiver settles.
         self._hold_until = 0.0
+        # And until this time after the main zone turns on.
+        self._power_hold_until = 0.0
         self._lines = 0
         # Re-reads waiting to run: queries, or every query when full.
         self._pending: set[str] = set()
         self._pending_full = False
         self._refresh_task: asyncio.Task[None] | None = None
-        # Whether OPSMLALL changed since its last END.
-        self._modes_changed = False
+        # Ordered lists already asked for again after one ended part-sent.
+        self._requeried: set[str] = set()
         self.synced = asyncio.Event()
 
     @property
@@ -478,9 +483,12 @@ class Receiver:
         return event.value
 
     async def _settled(self) -> None:
-        """Wait out the settle time of the last slow setting."""
-        delay = self._hold_until - asyncio.get_running_loop().time()
-        if delay > 0:
+        """Wait out the settle time of the last slow setting, or a power-on."""
+        while True:
+            until = max(self._hold_until, self._power_hold_until)
+            delay = until - asyncio.get_running_loop().time()
+            if delay <= 0:
+                return
             await asyncio.sleep(delay)
 
     async def set_speaker_preset(self, preset: int) -> int:
@@ -500,8 +508,12 @@ class Receiver:
         return next((mode.name for mode in self.state.sound_modes() if mode.selected), None)
 
     def sound_mode_list(self) -> list[str]:
-        """The names of the modes the receiver offers for the current input and group."""
-        return [mode.name for mode in self.state.sound_modes()]
+        """The names of the modes the receiver offers for the current input and group.
+
+        Each name once: with no signal the receiver lists placeholder slots
+        under the same name (docs/PROTOCOL.md section 6).
+        """
+        return list(dict.fromkeys(mode.name for mode in self.state.sound_modes()))
 
     async def set_sound_mode(self, name: str) -> str | None:
         """Select a mode by its name. Returns the mode selected after the change.
@@ -516,14 +528,14 @@ class Receiver:
         command = command_for(name)
         if command is None:
             raise SoundModeError(name, NO_COMMAND)
-        await self._change_mode(command)
+        await self._change_mode(command, expect=name)
         return self.sound_mode()
 
     async def set_sound_mode_group(self, group: str) -> str:
         """Select a sound mode group: MOV, MUS, GAM or PUR.
 
-        Confirmed by reading the group back, since whether the receiver
-        reports it unasked isn't known.
+        The receiver reports the new group unasked, but SSSMG is read back
+        too: the group is the change asked for, not the mode.
         """
         if self.state.get("SSSMG") == group:
             return group
@@ -541,11 +553,16 @@ class Receiver:
         await self._change_mode(PREVIOUS_MODE)
         return self.sound_mode()
 
-    async def _change_mode(self, command: str, extra: tuple[str, ...] = ()) -> None:
-        """Send a sound mode command, wait for the new mode, then re-read the mode list.
+    async def _change_mode(
+        self, command: str, extra: tuple[str, ...] = (), expect: str | None = None
+    ) -> None:
+        """Send a sound mode command, wait for the new mode, then for the new mode list.
 
-        The receiver reports the old mode first and then the new one (FY23
-        rule F), so the first MS line confirms only if its value changed.
+        The receiver may report the old mode first and then the new one (FY23
+        rule F), so the first MS line confirms only if its value changed. The
+        mode list follows slowly, a line every second or more (docs/PROTOCOL.md
+        section 6), so this waits for a whole list that selects `expect`, or
+        for any whole list when `expect` is None, up to SOUND_MODE_TIMEOUT.
         """
         old = self.state.get("MS")
         seen = 0
@@ -567,18 +584,35 @@ class Receiver:
             raise CommandTimeoutError(command, SOUND_MODE_TIMEOUT) from None
         finally:
             self._remove_waiter(waiter)
-        trigger = REFRESH_ON["MS"]
-        assert trigger is not None
-        self._refresh((*trigger, *extra))
-        await self.wait_refreshed()
+        listed = self._add_waiter(
+            lambda event: (
+                event.code == "OPSML"
+                and event.end
+                and self.state.list_whole("OPSML")
+                and (expect is None or self.sound_mode() == expect)
+            )
+        )
+        try:
+            trigger = REFRESH_ON["MS"]
+            assert trigger is not None
+            self._refresh((*trigger, *extra))
+            await self.wait_refreshed()
+            if not listed.future.done():
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(asyncio.shield(listed.future), SOUND_MODE_TIMEOUT)
+        finally:
+            self._remove_waiter(listed)
 
     # Connection callbacks.
 
     def _on_line(self, line: str) -> None:
         self._lines += 1
         event = parse(line)
-        before = self.state.get(event.code) if event.code in REFRESH_ON else None
+        before = self.state.get(event.code, event.zone) if event.code else None
         changes = self.state.apply(event)
+        if (event.code, event.zone, before, event.value) == ("ZM", Zone.MAIN, "OFF", "ON"):
+            # Turned on, here or anywhere else: hold commands while it starts up.
+            self._power_hold_until = asyncio.get_running_loop().time() + POWER_ON_SETTLE
         for waiter in list(self._waiters):
             if waiter.armed and waiter.matches(event):
                 waiter.lines.append(line)
@@ -597,14 +631,19 @@ class Receiver:
 
         Not before the first sync, and not for a code's first report.
         """
-        if event.code == "OPSMLALL":
-            # Pushed whole every few seconds while playing; re-read the
-            # current list only when the full list really changed.
-            self._modes_changed |= changed
-            if not event.end:
+        if event.code in ORDERED_LISTS:
+            if not event.end or event.zone is not Zone.MAIN or not self.synced.is_set():
                 return
-            changed, self._modes_changed = self._modes_changed, False
-            if changed and self.synced.is_set():
+            if not self.state.list_whole(event.code):
+                # Only its tail arrived, or two versions mixed: ask once more.
+                if event.code not in self._requeried:
+                    self._requeried.add(event.code)
+                    self._refresh((f"{event.code} ?",))
+                return
+            self._requeried.discard(event.code)
+            if event.code == "OPSMLALL" and changed:
+                # Pushed whole every few seconds while playing; re-read the
+                # current list only when the full list really changed.
                 self._refresh(("OPSML ?",))
             return
         if not changed or before is None or event.zone is not Zone.MAIN:
