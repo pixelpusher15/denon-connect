@@ -143,11 +143,6 @@ POWER_ON_TIMEOUT = 20.0
 # It can also report PWON at once, before the ZMON echo. A PWON this soon
 # after leaving standby is that one, not the end of start-up.
 POWER_ON_EARLY = 2.0
-# The unasked start-up report ends about 1 s after the late PWON, and a
-# re-read it triggers starts REFRESH_DELAY later (docs/PROTOCOL.md section
-# 6). Until a re-read has run, or this long after the hold, commands wait
-# for any re-read in progress.
-POWER_ON_REREAD_WINDOW = 5.0
 # When another zone already had it on, there's no PWON to wait for: hold
 # this long instead. Not measured.
 POWER_ON_SETTLE = 8.0
@@ -231,10 +226,6 @@ class Receiver:
         self._power_started = 0.0
         # When the receiver last reported leaving standby.
         self._left_standby = float("-inf")
-        # Commands then also wait for the re-read its start-up report starts,
-        self._reread_after_power_on = False
-        # looking for one until this long after the hold ended.
-        self._power_ready_at = 0.0
         # Wakes _settled when a hold ends early.
         self._hold_ended = asyncio.Event()
         self._lines = 0
@@ -519,10 +510,12 @@ class Receiver:
     async def _settled(self, reread: bool = True) -> None:
         """Wait out the settle time of the last slow setting, or a power-on.
 
-        After a power-on from standby, commands (`reread`) also wait for the
-        re-read the receiver's start-up report triggers: while it answers
-        those queries it confirms a command in 4 s or more (docs/PROTOCOL.md
-        section 6). The re-read's own queries mustn't wait for themselves.
+        Commands (`reread`) also wait for any re-read in progress. One starts
+        when the receiver reports an input, sound mode or preset change, as
+        its start-up report after a power-on does. While it switches, the
+        receiver ignores a command sent at once, and while it answers the
+        re-read it confirms one in 4 s or more (docs/PROTOCOL.md section 6).
+        The re-read's own queries mustn't wait for themselves.
         """
         while True:
             until = max(self._hold_until, self._power_hold_until)
@@ -532,13 +525,8 @@ class Receiver:
             self._hold_ended.clear()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._hold_ended.wait(), delay)
-        if reread and self._reread_after_power_on:
-            task = self._refresh_task
-            if task is not None and not task.done():
-                await self.wait_refreshed()
-                self._reread_after_power_on = False
-            elif asyncio.get_running_loop().time() >= self._power_ready_at + POWER_ON_REREAD_WINDOW:
-                self._reread_after_power_on = False
+        if reread:
+            await self.wait_refreshed()
 
     async def set_speaker_preset(self, preset: int) -> int:
         """Switch speaker preset and return once every value is read again.
@@ -706,15 +694,14 @@ class Receiver:
         ):
             # Turned off before it finished starting up: nothing to wait for.
             if self._awaiting_power or self._power_hold_until > now:
-                self._end_power_hold(now)
-            self._reread_after_power_on = False
+                self._end_power_hold()
             return
         if event.code == "PW":
             if before == "STANDBY":
                 self._left_standby = now
             if self._awaiting_power and now - self._power_started >= POWER_ON_EARLY:
                 # Reported unasked once it has started up.
-                self._end_power_hold(now)
+                self._end_power_hold()
             return
         if (before, event.value) != ("OFF", "ON"):
             return
@@ -722,18 +709,15 @@ class Receiver:
         if recent or self.state.get("PW") != "ON":
             # From standby: hold until the late PWON.
             self._awaiting_power = True
-            self._reread_after_power_on = True
             self._power_started = self._left_standby if recent else now
             self._power_hold_until = self._power_started + POWER_ON_TIMEOUT
-            self._power_ready_at = self._power_hold_until
         elif event.zone is Zone.MAIN:
             # Another zone had it on: there's no PWON to wait for.
             self._power_hold_until = now + POWER_ON_SETTLE
 
-    def _end_power_hold(self, now: float) -> None:
+    def _end_power_hold(self) -> None:
         self._awaiting_power = False
         self._power_hold_until = 0.0
-        self._power_ready_at = now
         self._hold_ended.set()
 
     def _check_refresh(self, event: Event, changed: bool, before: str | None) -> None:

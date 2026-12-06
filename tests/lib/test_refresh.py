@@ -71,6 +71,23 @@ async def test_an_input_change_reads_what_the_input_stores(
         assert fake.received.count(query) == 1, query
 
 
+async def test_a_command_waits_for_the_re_read_after_an_input_change(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    # Live, 2026-12-06: a volume step sent at once after an input change was
+    # ignored, and one sent while the re-read was answered took 4 to 6 s.
+    fake.change("SIGAME")
+    async with asyncio.timeout(3):
+        while client.state.source() != "GAME":  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+    muted = client.state.muted()
+    assert await client.set_mute(not muted) is not muted
+    await client.wait_refreshed()
+    command = "MUOFF" if muted else "MUON"
+    last_query = max(index for index, line in enumerate(fake.received) if line == "PVENH ?")
+    assert fake.received.index(command) > last_query
+
+
 async def test_a_sound_mode_change_reads_the_mode_list_and_channels(
     client: Receiver, fake: FakeReceiver
 ) -> None:
@@ -285,11 +302,6 @@ async def test_commands_after_power_on_wait_for_the_re_read(
     last = max(i for i, line in enumerate(standby.received[:mute]) if line.endswith("?"))
     assert standby.received_at[last] > standby.received_at[standby.received.index("ZMON")]
     assert standby.received_at[mute] - standby.received_at[last] >= 0.15
-    # Later commands don't wait for re-reads.
-    off._refresh(("CV?",))
-    before = asyncio.get_running_loop().time()
-    await off.set_mute(False)
-    assert asyncio.get_running_loop().time() - before < 0.15
 
 
 async def test_a_power_on_cut_short_doesnt_spoil_the_next(
@@ -352,20 +364,6 @@ async def test_closing_during_a_re_read_fails_the_setter_cleanly(
     await client.close()
     with pytest.raises(ConnectionError):
         await change
-
-
-async def test_with_no_re_read_after_power_on_commands_stop_looking(
-    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
-    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
-    monkeypatch.setattr("pydenonconnect.client.POWER_ON_REREAD_WINDOW", 0.2)
-    assert await off.set_power(True) is True
-    await asyncio.sleep(0.2)
-    standby.change("PWON")
-    await asyncio.sleep(0.3)
-    assert await off.set_mute(True) is True
-    assert off._reread_after_power_on is False
 
 
 async def test_a_setter_cancelled_during_a_re_read_stays_cancelled(
