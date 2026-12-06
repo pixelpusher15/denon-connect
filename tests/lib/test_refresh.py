@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 
 import pytest
 
@@ -115,17 +115,44 @@ async def test_a_setting_compares_with_the_new_input_s_value(
     assert "PSDELAY 000" in fake.received
 
 
+@pytest.mark.parametrize(
+    ("change", "command"),
+    [
+        (lambda client: client.set_mute(True), "MUON"),
+        (lambda client: client.set_volume_db(client.state.volume_db() + 0.5), "MV"),
+        (lambda client: client.set_source("DVD"), "SIDVD"),
+        (lambda client: client.set_power(False), "ZMOFF"),
+        (lambda client: client.set_sound_mode("Stereo"), "MSSTEREO"),
+        (lambda client: client.set_sound_mode_group("MUS"), "MSMUSIC"),
+    ],
+    ids=["mute", "volume", "input", "power", "sound mode", "group"],
+)
 async def test_a_command_waits_for_a_re_read_only_so_long(
-    client: Receiver, fake: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+    client: Receiver,
+    fake: FakeReceiver,
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[Receiver], Coroutine[object, object, object]],
+    command: str,
 ) -> None:
     monkeypatch.setattr("pydenonconnect.client.REREAD_WAIT", 0.3)
     fake.lag = 2.0
     await change_input(client, fake, "GAME")
-    loop = asyncio.get_running_loop()
-    start = loop.time()
-    assert await client.set_mute(True) is True
-    assert 0.25 <= loop.time() - start < 0.5  # not twice: set_value settles again
+    start, before = asyncio.get_running_loop().time(), len(fake.received)
+    task = asyncio.create_task(change(client))
+    async with asyncio.timeout(2):
+        while not (  # noqa: ASYNC110
+            sent := [
+                index
+                for index, line in enumerate(fake.received)
+                if index >= before and line.startswith(command) and not line.endswith("?")
+            ]
+        ):
+            await asyncio.sleep(0.01)
+    # Not twice the cap: a setter that settles before comparing sends
+    # without settling again.
+    assert 0.25 <= fake.received_at[sent[0]] - start < 0.5
     fake.lag = 0.0
+    await task
     await client.wait_refreshed()
 
 
