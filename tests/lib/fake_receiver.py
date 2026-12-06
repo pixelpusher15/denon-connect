@@ -146,6 +146,10 @@ class FakeReceiver:
         self._remember(line)
         self.push(line)
 
+    def change_mode(self, command: str) -> None:
+        """Change the sound mode as an input change would: report it and list it as selected."""
+        self.change(self._select_mode(command))
+
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._writers.append(writer)
         buffer = b""
@@ -199,9 +203,13 @@ class FakeReceiver:
     def _already_set(self, line: str) -> bool:
         """The receiver doesn't echo a command for the value it already has.
 
-        Sound modes are the exception: Denon's FY23 rule E says re-selecting
-        the current mode still returns the mode.
+        That holds for a sound mode too, although Denon's FY23 rule E says
+        re-selecting the current mode returns it: in Dolby Surround the X3700H
+        didn't echo `MSDOLBY DIGITAL` (docs/PROTOCOL.md section 6). Groups and
+        next and previous weren't tried, so they always answer.
         """
+        if line in SOUND_MODES:
+            return self.replies.get("MS?", [])[:1] == [f"MS{SOUND_MODES[line][1]}"]
         if line.startswith("MS"):
             return False
         return any(line in lines for lines in self.replies.values())

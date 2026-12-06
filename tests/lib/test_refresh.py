@@ -531,6 +531,23 @@ async def test_a_mode_change_waits_for_the_list_that_selects_it(
     assert await change == "Multi Ch Stereo"
 
 
+async def test_a_mode_waits_for_the_list_after_an_input_change(
+    music: Receiver, spotify: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live, 2026-12-06: AirPlay switched the input to HEOS Music, which
+    # reported its remembered mode 0.6 s later and the list that selects it
+    # 6 s after that. The command for the mode it already had got no echo.
+    monkeypatch.setattr("pydenonconnect.client.SOUND_MODE_TIMEOUT", 0.3)
+    spotify.change("SIGAME")
+    spotify.change_mode("MSSTEREO")
+    async with asyncio.timeout(3):
+        while music.state.get("MS") != "STEREO":  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+    assert music.sound_mode() == "Dolby Audio - Dolby Surround"  # the old list
+    assert await music.set_sound_mode("Stereo") == "Stereo"
+    assert "MSSTEREO" not in spotify.received
+
+
 async def test_a_mode_list_that_never_comes_leaves_the_old_selection(
     music: Receiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:

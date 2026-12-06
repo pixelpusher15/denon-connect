@@ -569,7 +569,13 @@ class Receiver:
 
         Raises SoundModeError if the receiver doesn't offer the mode now or
         no command for it is known, and CommandTimeoutError if it ignores it.
+
+        Waits first for any re-read in progress. After an input change the
+        receiver reports the input's remembered mode (MS) seconds before the
+        list that selects it, and it doesn't echo a command for the mode it
+        already has (docs/PROTOCOL.md section 6, switch-over check).
         """
+        await self.wait_refreshed()
         if name == self.sound_mode():
             return name
         if name not in self.sound_mode_list():
