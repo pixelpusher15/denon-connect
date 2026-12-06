@@ -114,6 +114,9 @@ class FakeReceiver:
         self.echo_delay: dict[str, float] = {}
         # Answer nothing at all, like a receiver that has stopped talking.
         self.silent = False
+        # Report the old mode before the new one, as FY23 rule F allows. The
+        # X3700H reported only the new mode (docs/PROTOCOL.md section 3.4).
+        self.report_old_mode = True
         self._server: asyncio.Server | None = None
         self._writers: list[asyncio.StreamWriter] = []
         self.port = 0
@@ -186,7 +189,7 @@ class FakeReceiver:
             lines = [echo, *self.replies["SSSMG ?"]]
         elif line.startswith("MS") and not line.startswith("MSQUICK"):
             # FY23 rule F: a sound mode change reports the old mode first.
-            old = self.replies.get("MS?", [])[:1]
+            old = self.replies.get("MS?", [])[:1] if self.report_old_mode else []
             echo = self._select_mode(line)
             lines = [*old, echo]
         data = b"".join(item.encode() + b"\r" for item in lines)

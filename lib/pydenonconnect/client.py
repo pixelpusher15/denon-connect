@@ -116,7 +116,7 @@ CORE, ZONES, LISTS, SIGNAL, SPEAKERS, AUDYSSEY, SURROUND, VIDEO, SYSTEM = RESYNC
 # its own channels and list. None means a full resync.
 REFRESH_ON: dict[str, tuple[str, ...] | None] = {
     "SPPR": None,
-    "SI": (*SIGNAL, *SPEAKERS, *AUDYSSEY, *SURROUND, *VIDEO),
+    "SI": ("SSSMG ?", *SIGNAL, *SPEAKERS, *AUDYSSEY, *SURROUND, *VIDEO),
     "MS": ("OPSML ?", *SIGNAL, *SPEAKERS),
     "SSINFAISSIG": ("OPSMLALL ?", "OPSML ?"),
     "SSINFAISFSV": ("OPSMLALL ?", "OPSML ?"),
@@ -126,6 +126,13 @@ REFRESH_ON: dict[str, tuple[str, ...] | None] = {
 # slowly while it switches mode or input (section 6), and changes that
 # arrive together are read once.
 REFRESH_DELAY = 1.0
+# Commands wait for a re-read in progress until this long after it started,
+# the delay above included. Live, a volume
+# command after an input change went out about 6.5 s after the change, once
+# its re-read was answered (docs/PROTOCOL.md section 6, switch-over check). A
+# re-read that runs longer, or keeps finding new changes, mustn't hold
+# commands back indefinitely.
+REREAD_WAIT = 10.0
 SETTLE_TIME = 0.5
 # How long resync waits for the answer to its last query before giving up.
 SYNC_TIMEOUT = 15.0
@@ -233,6 +240,8 @@ class Receiver:
         self._pending: set[str] = set()
         self._pending_full = False
         self._refresh_task: asyncio.Task[None] | None = None
+        # When the current re-read task started, for REREAD_WAIT.
+        self._refresh_started = 0.0
         # Ordered lists already asked for again after one ended part-sent.
         self._requeried: set[str] = set()
         self.synced = asyncio.Event()
@@ -321,6 +330,7 @@ class Receiver:
         else:
             self._pending.update(queries)
         if self._refresh_task is None or self._refresh_task.done():
+            self._refresh_started = asyncio.get_running_loop().time()
             self._refresh_task = asyncio.create_task(self._run_refresh())
 
     async def _run_refresh(self) -> None:
@@ -423,9 +433,12 @@ class Receiver:
     # The receiver ignores a command that sets the value it already has: no
     # echo, so the setter would time out (docs/PROTOCOL.md section 1.1, seen
     # live for power, mute, volume, input and settings). Each setter below
-    # returns at once when the state already holds the value.
+    # waits out any hold or re-read first, since a power-on or an input
+    # change can bring new values, then returns without sending when the
+    # state already holds the value.
 
     async def set_power(self, on: bool, zone: Zone = Zone.MAIN) -> bool:
+        await self._settled()
         if self.state.power(zone) is on:
             return on
         prefix = _zone_prefix(zone, "ZM")
@@ -439,6 +452,7 @@ class Receiver:
         Any volume command also unmutes, so an unchanged volume isn't sent.
         """
         volume = db_to_volume(db)
+        await self._settled()
         if self.state.volume_db(zone) == volume_to_db(volume):
             return volume_to_db(volume)
         prefix = _zone_prefix(zone, "MV")
@@ -446,6 +460,7 @@ class Receiver:
         return volume_to_db(event.value)
 
     async def set_mute(self, muted: bool, zone: Zone = Zone.MAIN) -> bool:
+        await self._settled()
         if self.state.muted(zone) is muted:
             return muted
         prefix = "MU" if zone is Zone.MAIN else f"{_zone_code(zone)}MU"
@@ -454,6 +469,7 @@ class Receiver:
         return event.value == "ON"
 
     async def set_source(self, source: str, zone: Zone = Zone.MAIN) -> str:
+        await self._settled()
         if self.state.source(zone) == source:
             return source
         prefix = "SI" if zone is Zone.MAIN else _zone_code(zone)
@@ -467,6 +483,10 @@ class Receiver:
         option key for a select. Raises SettingBlockedError if the setting
         can't apply now, and CommandTimeoutError if the receiver ignores it.
         """
+        # Settle first: an input change brings the input's own values, such as
+        # lip sync, and the gates read the state too. Nothing below awaits
+        # before the command is queued, so no other hold can start meanwhile.
+        await self._settled()
         encoded = _encode(setting, value, self.state)
         line = setting.command + encoded
         current = setting.raw(self.state)
@@ -476,7 +496,6 @@ class Receiver:
         if reason:
             raise SettingBlockedError(setting, reason)
         timeout = self.command_timeout if setting.timeout is None else setting.timeout
-        await self._settled()
         if setting.settle:
             # Hold every other command from now: one sent while the receiver
             # is switching can stop it answering (docs/PROTOCOL.md section 6).
@@ -499,7 +518,9 @@ class Receiver:
         finally:
             if setting.settle:
                 # Even after a timeout the receiver may still be switching.
+                # Commands waiting for the longer hold look again.
                 self._hold_until = asyncio.get_running_loop().time() + setting.settle
+                self._hold_ended.set()
         trigger = REFRESH_ON.get(setting.code, ()) if setting.zone is Zone.MAIN else ()
         if trigger != ():
             # Return once the receiver's new values are read, not before.
@@ -510,23 +531,35 @@ class Receiver:
     async def _settled(self, reread: bool = True) -> None:
         """Wait out the settle time of the last slow setting, or a power-on.
 
-        Commands (`reread`) also wait for any re-read in progress. One starts
-        when the receiver reports an input, sound mode or preset change, as
-        its start-up report after a power-on does. While it switches, the
-        receiver ignores a command sent at once, and while it answers the
-        re-read it confirms one in 4 s or more (docs/PROTOCOL.md section 6).
-        The re-read's own queries mustn't wait for themselves.
+        Commands (`reread`) also wait for any re-read in progress, until
+        REREAD_WAIT after it started. One starts when the receiver reports an input, sound
+        mode or preset change, as its start-up report after a power-on does.
+        While it switches, the receiver ignores a command sent at once, and
+        while it answers the re-read it confirms one in 4 s or more
+        (docs/PROTOCOL.md section 6). The re-read's own queries mustn't wait
+        for themselves.
+
+        Returns only when the holds and the re-read are clear together, so a
+        hold that starts during the re-read is waited out too.
         """
+        loop = asyncio.get_running_loop()
         while True:
-            until = max(self._hold_until, self._power_hold_until)
-            delay = until - asyncio.get_running_loop().time()
-            if delay <= 0:
-                break
-            self._hold_ended.clear()
+            delay = max(self._hold_until, self._power_hold_until) - loop.time()
+            if delay > 0:
+                self._hold_ended.clear()
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._hold_ended.wait(), delay)
+                continue
+            task = self._refresh_task
+            if not reread or task is None or task.done():
+                return
+            # Counted from the re-read's start, so a setter that settles and
+            # then sends through set_value doesn't wait twice as long.
+            remaining = self._refresh_started + REREAD_WAIT - loop.time()
+            if remaining <= 0:
+                return
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._hold_ended.wait(), delay)
-        if reread:
-            await self.wait_refreshed()
+                await asyncio.wait_for(self.wait_refreshed(), remaining)
 
     async def set_speaker_preset(self, preset: int) -> int:
         """Switch speaker preset and return once every value is read again.
@@ -558,12 +591,13 @@ class Receiver:
         Raises SoundModeError if the receiver doesn't offer the mode now or
         no command for it is known, and CommandTimeoutError if it ignores it.
 
-        Waits first for any re-read in progress. After an input change the
-        receiver reports the input's remembered mode (MS) seconds before the
-        list that selects it, and it doesn't echo a command for the mode it
-        already has (docs/PROTOCOL.md section 6, switch-over check).
+        Waits first for any hold or re-read in progress. After an input
+        change the receiver reports the input's remembered mode (MS) seconds
+        before the list that selects it, and it doesn't echo a command for
+        the mode it already has (docs/PROTOCOL.md section 6, switch-over
+        check). After a power-on the list is the standby one until then.
         """
-        await self.wait_refreshed()
+        await self._settled()
         if name == self.sound_mode():
             return name
         if name not in self.sound_mode_list():
@@ -580,6 +614,7 @@ class Receiver:
         The receiver reports the new group unasked, but SSSMG is read back
         too: the group is the change asked for, not the mode.
         """
+        await self._settled()
         if self.state.get("SSSMG") == group:
             return group
         command = GROUP_COMMANDS[group]
@@ -620,6 +655,8 @@ class Receiver:
         a whole list that selects `expect`, or for any whole list when
         `expect` is None, up to SOUND_MODE_TIMEOUT.
         """
+        await self._settled()
+        # Read after settling: an input change brings its remembered mode.
         old = self.state.get("MS")
         seen = 0
 
@@ -630,7 +667,6 @@ class Receiver:
             seen += 1
             return event.value != old or seen > 1
 
-        await self._settled()
         waiter = self._add_waiter(confirm or new_mode, armed=False)
         try:
             await self._written(command)

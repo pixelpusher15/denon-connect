@@ -209,7 +209,8 @@ The build is done when every parity row passes on a test X3700H and no workaroun
    - Only turning a zone off in the options removes its device. A start-up where `Deviceinfo.xml` doesn't answer leaves the zone count unknown, and then every chosen zone is kept.
 6. **Switch-over:** the test install moved to the new integration, old integrations removed, version 1.0.0 tagged. Done on 2026-12-06, after a backup. Both old integrations were removed and the custom one uninstalled. Denon Connect's media player took over the old one's entity ID, and the dashboard card, scripts and template switch that used the old entities moved to Denon Connect's. The README's "Switching from another Denon integration" section is the guide for others. Running the scripts on the receiver found two faults, both fixed and recorded in `docs/PROTOCOL.md` section 6, "Switch-over check":
    - A sound mode chosen just after an input change was compared against the old input's mode list, and the receiver doesn't echo the command for the mode it already has, so the setter timed out. It now waits for the new input's list.
-   - A command sent as soon as an input change was confirmed was ignored, and one sent while the input's settings were being read again took 5 s to confirm. Every command now waits for any re-read in progress.
+   - A command sent as soon as an input change was confirmed was ignored, and one sent while the input's settings were being read again took 5 s to confirm. Every command now waits for any re-read in progress, up to 10 s after the change.
+   - The review of that change found that setters compared the new value with the state before the wait. A per-input setting such as lip sync could then be skipped or time out, and a sound mode chosen during a power-on was refused. Every setter now waits first, and a command waits for holds and re-reads until neither is in progress.
 
 ## Open questions and handoff notes
 

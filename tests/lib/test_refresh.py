@@ -88,6 +88,64 @@ async def test_a_command_waits_for_the_re_read_after_an_input_change(
     assert fake.received.index(command) > last_query
 
 
+async def change_input(client: Receiver, fake: FakeReceiver, source: str) -> None:
+    """Change the input as the remote would, and wait until the client sees it."""
+    fake.change(f"SI{source}")
+    async with asyncio.timeout(3):
+        while client.state.source() != source:  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+
+
+async def test_a_setting_compares_with_the_new_input_s_value(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    # Lip sync is stored per input (docs/PROTOCOL.md section 4), and the
+    # receiver doesn't echo a command for the value it already has.
+    delay = next(s for s in available_settings(client.state) if s.key == "audio_delay")
+    assert client.state.get("PSDELAY") == "044"
+    # The new input has 0 ms: setting 0 sends nothing.
+    fake.replies["PSDELAY ?"] = ["PSDELAY 000"]
+    await change_input(client, fake, "GAME")
+    assert await client.set_setting(delay, 0) == "000"
+    assert "PSDELAY 000" not in fake.received
+    # The next has 44 ms: setting 0 is sent, though the old input had it.
+    fake.replies["PSDELAY ?"] = ["PSDELAY 044"]
+    await change_input(client, fake, "MPLAY")
+    assert await client.set_setting(delay, 0) == "000"
+    assert "PSDELAY 000" in fake.received
+
+
+async def test_a_command_waits_for_a_re_read_only_so_long(
+    client: Receiver, fake: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.REREAD_WAIT", 0.3)
+    fake.lag = 2.0
+    await change_input(client, fake, "GAME")
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    assert await client.set_mute(True) is True
+    assert 0.25 <= loop.time() - start < 0.5  # not twice: set_value settles again
+    fake.lag = 0.0
+    await client.wait_refreshed()
+
+
+async def test_a_mode_step_compares_with_the_new_input_s_mode(
+    music: Receiver, spotify: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The X3700H reports only the new mode (docs/PROTOCOL.md section 3.4).
+    # The new input's remembered mode, Stereo, arrives while the step waits
+    # for the re-read; the step then lands on the old input's mode.
+    monkeypatch.setattr("pydenonconnect.client.SOUND_MODE_TIMEOUT", 0.5)
+    spotify.report_old_mode = False
+    spotify.lag = 0.3  # so the re-read is still running when the mode arrives
+    await change_input(music, spotify, "GAME")
+    step = asyncio.create_task(music.next_sound_mode())
+    await asyncio.sleep(0.1)
+    spotify.change_mode("MSSTEREO")
+    async with asyncio.timeout(5):
+        assert await step == "Dolby Audio - Dolby Surround"
+
+
 async def test_a_sound_mode_change_reads_the_mode_list_and_channels(
     client: Receiver, fake: FakeReceiver
 ) -> None:
@@ -281,6 +339,29 @@ async def test_an_early_pwon_doesnt_end_the_hold(
     standby.change("PWON")
     async with asyncio.timeout(1):
         assert await mute is True
+
+
+async def test_a_mode_chosen_after_power_on_waits_for_the_new_list(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # In standby the list holds placeholders (docs/PROTOCOL.md section 6).
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
+    assert "Stereo" not in off.sound_mode_list()
+    assert await off.set_power(True) is True
+    choose = asyncio.create_task(off.set_sound_mode("Stereo"))
+    await asyncio.sleep(0.2)
+    assert not choose.done()
+    standby.replies["OPSML ?"] = [
+        "OPSML 011Stereo",
+        "OPSML 020Dolby Audio - Dolby Surround",
+        "OPSML END",
+    ]
+    standby.change("MSSTEREO")
+    standby.change("PWON")
+    async with asyncio.timeout(3):
+        assert await choose == "Stereo"
+    assert "MSSTEREO" not in standby.received
 
 
 async def test_commands_after_power_on_wait_for_the_re_read(
