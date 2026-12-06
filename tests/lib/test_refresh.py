@@ -240,6 +240,32 @@ async def test_an_early_pwon_doesnt_end_the_hold(
         assert await mute is True
 
 
+async def test_commands_after_power_on_wait_for_the_re_read(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live, 2026-12-05: the start-up report switched the input, and SIMPLAY
+    # sent while the re-read was being answered took 4.1 s to confirm.
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
+    assert await off.set_power(True) is True
+    standby.change("SISAT/CBL")
+    await asyncio.sleep(0.2)
+    standby.lag = 0.2
+    standby.change("PWON")
+    async with asyncio.timeout(3):
+        assert await off.set_mute(True) is True
+    # Sent only once the re-read's last query was answered, `lag` after it.
+    mute = standby.received.index("MUON")
+    last = max(i for i, line in enumerate(standby.received[:mute]) if line.endswith("?"))
+    assert standby.received_at[last] > standby.received_at[standby.received.index("ZMON")]
+    assert standby.received_at[mute] - standby.received_at[last] >= 0.15
+    # Later commands don't wait for re-reads.
+    off._refresh(("CV?",))
+    before = asyncio.get_running_loop().time()
+    await off.set_mute(False)
+    assert asyncio.get_running_loop().time() - before < 0.15
+
+
 async def test_without_pwon_commands_wait_out_the_limit(
     off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:

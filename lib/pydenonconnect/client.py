@@ -226,6 +226,8 @@ class Receiver:
         self._power_started = 0.0
         # When the receiver last reported leaving standby.
         self._left_standby = float("-inf")
+        # Commands then also wait for the re-read its start-up report starts.
+        self._reread_after_power_on = False
         # Wakes _settled when a hold ends early.
         self._hold_ended = asyncio.Event()
         self._lines = 0
@@ -289,7 +291,7 @@ class Receiver:
 
     async def _query(self, queries: list[str]) -> None:
         """Send queries in order and wait, up to SYNC_TIMEOUT, for the last one's answer."""
-        await self._settled()
+        await self._settled(reread=False)
         answered = self._add_waiter(_answers(queries[-1]))
         try:
             for query in queries:
@@ -497,16 +499,25 @@ class Receiver:
             await self.wait_refreshed()
         return event.value
 
-    async def _settled(self) -> None:
-        """Wait out the settle time of the last slow setting, or a power-on."""
+    async def _settled(self, reread: bool = True) -> None:
+        """Wait out the settle time of the last slow setting, or a power-on.
+
+        After a power-on from standby, commands (`reread`) also wait for the
+        re-read the receiver's start-up report triggers: while it answers
+        those queries it confirms a command in 4 s or more (docs/PROTOCOL.md
+        section 6). The re-read's own queries mustn't wait for themselves.
+        """
         while True:
             until = max(self._hold_until, self._power_hold_until)
             delay = until - asyncio.get_running_loop().time()
             if delay <= 0:
-                return
+                break
             self._hold_ended.clear()
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._hold_ended.wait(), delay)
+        if reread and self._reread_after_power_on:
+            await self.wait_refreshed()
+            self._reread_after_power_on = False
 
     async def set_speaker_preset(self, preset: int) -> int:
         """Switch speaker preset and return once every value is read again.
@@ -660,6 +671,7 @@ class Receiver:
         if recent or self.state.get("PW") != "ON":
             # From standby: hold until the late PWON.
             self._awaiting_power = True
+            self._reread_after_power_on = True
             self._power_started = self._left_standby if recent else now
             self._power_hold_until = self._power_started + POWER_ON_TIMEOUT
         else:
