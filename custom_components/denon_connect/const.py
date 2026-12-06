@@ -42,6 +42,9 @@ ENABLED_SETTINGS: Final = frozenset(
         "subwoofer_3_level",
         "subwoofer_4_level",
     }
+    # A zone's everyday settings (docs/ENTITIES.md, zones). Quick select is
+    # left disabled: recalling one wasn't tried on the receiver.
+    | {f"{zone}_{key}" for zone in ("zone2", "zone3") for key in ("bass", "treble", "sleep_timer")}
 )
 
 # Speaker channels as CV and SSLEV name them, with the names the receiver's

@@ -5,6 +5,7 @@ import pytest
 
 from fake_receiver import FakeReceiver
 from pydenonconnect import (
+    CommandTimeoutError,
     NumberSetting,
     Receiver,
     SelectSetting,
@@ -12,6 +13,7 @@ from pydenonconnect import (
     SettingBlockedError,
     State,
     SwitchSetting,
+    Zone,
     available_settings,
     parse,
 )
@@ -37,9 +39,11 @@ from pydenonconnect.settings import (
     SPEAKER_VIRTUALIZER_MODE,
     TONE_CONTROL_OFF,
     VIDEO_MODE_BYPASS,
+    ZONE_OFF,
     channel_level,
     digits,
     setting_for_key,
+    zone_channel_level,
 )
 
 
@@ -56,7 +60,7 @@ def state_of(*lines: str) -> State:
 
 async def test_found_from_what_the_receiver_reports(client: Receiver) -> None:
     found = settings(client)
-    assert len(found) == 73
+    assert len(found) == 82
     # One trim per reported channel, including Subwoofer 2 (docs/PARITY.md section 7).
     assert "channel_level_sw2" in found
     assert "trigger_1" in found
@@ -339,3 +343,116 @@ def test_every_reason_has_a_message() -> None:
     strings = Path(__file__).parents[2] / "custom_components/denon_connect/strings.json"
     messages = json.loads(strings.read_text(encoding="utf-8"))["exceptions"]
     assert reasons <= messages.keys()
+
+
+async def test_zone2_settings_found_and_read(client: Receiver) -> None:
+    found = settings(client)
+    zone2 = {key: setting for key, setting in found.items() if key.startswith("zone2_")}
+    read = {key: setting.read(client.state) for key, setting in zone2.items()}  # type: ignore[attr-defined]
+    assert read == {
+        "zone2_bass": 0,
+        "zone2_treble": 0,
+        "zone2_high_pass_filter": False,
+        "zone2_channel_setting": "stereo",
+        "zone2_sleep_timer": 0,
+        "zone2_auto_standby": "off",
+        "zone2_quick_select": None,
+        "zone2_channel_level_fl": 0,
+        "zone2_channel_level_fr": 0,
+    }
+    # The X3700H has no Zone 3, so it never answers for one.
+    assert not any(key.startswith("zone3_") for key in found)
+
+
+def test_zone_settings_read_their_own_zone() -> None:
+    state = state_of("PSBAS 44", "Z2PSBAS 55", "Z3PSBAS 46", "CVFL 50", "Z2CVFL 53")
+    found = {setting.key: setting for setting in available_settings(state)}
+    assert found["bass"].read(state) == -6  # type: ignore[attr-defined]
+    assert found["zone2_bass"].read(state) == 5  # type: ignore[attr-defined]
+    assert found["zone3_bass"].read(state) == -4  # type: ignore[attr-defined]
+    assert found["zone2_channel_level_fl"].read(state) == 3  # type: ignore[attr-defined]
+    assert "zone2_channel_level_fr" not in found
+    assert "zone3_channel_level_fl" not in found
+
+
+@pytest.mark.parametrize(
+    ("key", "zone", "command"),
+    [
+        ("zone2_bass", Zone.ZONE2, "Z2PSBAS "),
+        ("zone3_quick_select", Zone.ZONE3, "Z3QUICK"),
+        ("zone2_channel_level_fr", Zone.ZONE2, "Z2CVFR "),
+        ("zone3_channel_level_fl", Zone.ZONE3, "Z3CVFL "),
+    ],
+)
+def test_zone_keys_resolve(key: str, zone: Zone, command: str) -> None:
+    setting = setting_for_key(key)
+    assert setting is not None
+    assert (setting.zone, setting.command) == (zone, command)
+
+
+def test_zone_quick_selects_follow_the_main_zones() -> None:
+    quick = setting_for_key("zone2_quick_select")
+    assert isinstance(quick, SelectSetting)
+    # The X3700H names four.
+    named = state_of(*(f"SSQSNZMAQS{n} Quick Select {n}" for n in range(1, 5)))
+    assert list(quick.options_for(named).values()) == [f"quick_select_{n}" for n in range(1, 5)]
+    # The documents list five, used until the receiver names any.
+    assert len(quick.options_for(State())) == 5
+
+
+def test_only_front_channels_have_zone_levels() -> None:
+    assert setting_for_key("zone2_channel_level_c") is None
+    assert zone_channel_level(Zone.ZONE2, "FL").map_key == "FL"
+
+
+async def test_zone2_setters_confirm_on_their_zone(client: Receiver, fake: FakeReceiver) -> None:
+    found = settings(client)
+    # Zone 2 takes its settings only while on.
+    assert await client.set_power(True, Zone.ZONE2) is True
+    assert await client.set_setting(found["zone2_bass"], 5) == "55"  # type: ignore[arg-type]
+    assert fake.received[-1] == "Z2PSBAS 55"
+    assert client.state.get("PSBAS", Zone.ZONE2) == "55"
+    assert await client.set_setting(found["zone2_channel_level_fl"], -2) == "48"  # type: ignore[arg-type]
+    assert fake.received[-1] == "Z2CVFL 48"
+    assert client.state.get_map("CV", Zone.ZONE2)["FL"] == "48"
+    assert await client.set_setting(found["zone2_high_pass_filter"], True) == "ON"  # type: ignore[arg-type]
+    assert fake.received[-1] == "Z2HPFON"
+    assert await client.set_setting(found["zone2_quick_select"], "quick_select_2") == "2"  # type: ignore[arg-type]
+    assert fake.received[-1] == "Z2QUICK2"
+
+
+async def test_a_main_zone_echo_doesnt_confirm_a_zone_setter(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    await client.set_power(True, Zone.ZONE2)
+    fake.ignored.add("Z2PSBAS 55")
+    task = asyncio.create_task(client.set_setting(settings(client)["zone2_bass"], 5))  # type: ignore[arg-type]
+    await asyncio.sleep(0.05)
+    fake.push("PSBAS 55")
+    with pytest.raises(CommandTimeoutError):
+        await task
+
+
+async def test_zone_settings_wait_for_the_zone_to_be_on(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    # Live, 2026-12-06: Z2PSBAS 52 with Zone 2 off got no echo.
+    found = settings(client)
+    assert client.state.power(Zone.ZONE2) is False
+    tries: dict[str, bool | float | str] = {
+        "zone2_bass": 1,
+        "zone2_channel_level_fl": 1,
+        "zone2_quick_select": "quick_select_1",
+    }
+    for key, value in tries.items():
+        with pytest.raises(SettingBlockedError) as error:
+            await client.set_setting(found[key], value)  # type: ignore[arg-type]
+        assert error.value.reason == ZONE_OFF
+    sent = [line for line in fake.received if not line.endswith("?")]
+    assert not any(line.startswith("Z2") for line in sent)
+
+
+def test_zone_hdmi_audio_isnt_offered() -> None:
+    # Live, 2026-12-06: Z2HDA PCM was ignored with Zone 2 on; the reason isn't known.
+    state = state_of("Z2HDA THR", "Z2ON")
+    assert not any(s.key == "zone2_hdmi_audio" for s in available_settings(state))

@@ -94,7 +94,7 @@ How `pydenonconnect` applies these (`connection.py`, `client.py`):
 | --- | --- | --- | --- |
 | Master volume (MV, Z2, Z3) | Absolute 0–98 in 0.5 steps; 2 digits for whole, 3 digits with trailing `5` for half; `80` = 0 dB; `00` = "---" (min). Relative dB = abs − 80 | `MV98`=+18.0, `MV805`=+0.5, `MV80`=0, `MV795`=−0.5, `MV005`=−79.5, `MV00`=min | \[S23 4/15 I, 10/15 Volume\_CMD\] |
 | `MVMAX nn` | Unsolicited companion of MV; current maximum (volume limit). Undocumented. Lib ignores it; custom uses it as the 0..1 ceiling | `MVMAX 76` (raw max 76 \[LIVE-D\]) | \[LIB api.py\], \[CUS parser.py\] \[UNDOC\] |
-| Levels (CV, PSSWL\*, PSCLV, Z2CV\*) | 38–62 ↔ −12..+12 dB, 50 = 0 dB, 0.5 dB steps with trailing `5`; subwoofer `00` = off | `575` = +7.5 dB, `455` = −4.5 dB | \[S23 5/15, 7/15\]; \[LIVE-A\] for PSCLV/PSSWL/PSSWL2 |
+| Levels (CV, PSSWL\*, PSCLV, Z2CV\*) | 38–62 ↔ −12..+12 dB, 50 = 0 dB, 0.5 dB steps with trailing `5` (`Z2CV` is two digits only, so 1 dB steps \[S23 9/15\]); subwoofer `00` = off | `575` = +7.5 dB, `455` = −4.5 dB | \[S23 5/15, 7/15\]; \[LIVE-A\] for PSCLV/PSSWL/PSSWL2 |
 | Tone (PSBAS/PSTRE) | 00–99, 50 = 0 dB, operable 44–56 (−6..+6), 1 dB step | `PSBAS 53` = +3 dB | \[S23 6/15\]; lib sends `value+44` for 0..12 \[LIB tonecontrol.py\] |
 | Zone tone (Z2PSBAS/TRE) | 40–60 = −10..+10 dB |  | \[S23 9/15\] |
 | LFE (PSLFE) | 00 = 0 dB, 10 = −10 dB (positive digits mean attenuation) | `PSLFE 05` = −5 dB | \[S23 7/15\]; lib negates on parse \[LIB volume.py\] |
@@ -308,14 +308,14 @@ Reported-only MS strings on FY23 (from \[S23 6/15\], X = supported): `DOLBY ATMO
 
 | Function | Set | Query | Event/response | Values | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Source | `Z2<src>`, `Z2SOURCE` (follow main) | `Z2?` | `Z2<src>` | same as SI |  |
+| Source | `Z2<src>`, `Z2SOURCE` (follow main) | `Z2?` | `Z2<src>` | same as SI, plus `SOURCE` | X3700H Deviceinfo.xml lists `SOURCE` first among Zone 2's inputs \[CAP\] |
 | Quick select | `Z2QUICKn[ MEMORY]` | `Z2QUICK ?` |  |  |  |
-| Channel setting | `Z2CSST\|MONO` | `Z2CS?` |  |  | X3800H+ |
+| Channel setting | `Z2CSST\|MONO` | `Z2CS?` |  |  | The sheet says X3800H and later, but the X3700H answers `Z2CSST` and confirmed `Z2CSMONO` \[LIVE-A\] |
 | Channel level | `Z2CVFL\|FR nn` | `Z2CV?` |  | 38–62 |  |
 | HPF | `Z2HPFON\|OFF` | `Z2HPF?` |  |  |  |
 | Tone | `Z2PSBAS nn`, `Z2PSTRE nn` | `Z2PSBAS ?` |  | 40–60 |  |
 | Sleep | `Z2SLPOFF\|nnn` | `Z2SLP?` | `Z2SLPOFF` |  | A naive `Z2<rest>` = source parser misreads this (custom shows Zone 2 source `SLPOFF` \[LIVE-D\]) |
-| HDMI audio | `Z2HDA THR\|PCM` | `Z2HDA?` |  |  |  |
+| HDMI audio | `Z2HDA THR\|PCM` | `Z2HDA?` |  |  | `Z2HDA PCM` ignored on the X3700H with Zone 2 on \[LIVE-A\] |
 
 ### 3.14 Tuner
 
@@ -492,6 +492,25 @@ With Spotify Connect playing on input `NET`, no `NS` or `NSE` line arrived in 80
 ### Zone 2
 
 Zone 2 queries answer whether the zone is on or off, so its state can be read at any time.
+
+### Zone 2 check (2026-12-06)
+
+The library drove Zone 2 from standby, with the main zone off, and restored every value afterwards \[LIVE-A\]. The raw logs are `zone2.log`, `zone2b.log` and `restore.log` in `local/captures/20261206-zone2/`.
+
+- **Power on from standby:** `Z2ON` was echoed in 0.5 s. It brings the same start-up as the main zone, and the receiver sent no `PW` line besides these:
+  - an early `PWON` before the echo, seen in two of three runs;
+  - a late `PWON`, with `Z2ON` again, 9.3 s and 11.6 s after `Z2ON` was sent.
+- **Commands during start-up:** a bass probe was ignored or confirmed late in the first 4 s, then confirmed from 4 to 6 s. `Z2TV`, sent 7.5 s in, got no echo. `Z2SOURCE`, at 9.6 s, was confirmed only with the late `PWON`. `Z2DVD`, sent 1.6 s after the late `PWON`, was confirmed 2 s later. In the first run, `Z210` and `Z2MUON` sent right after the echo were ignored, and `Z2OFF` took 2.6 s. The library now holds after a zone's power-on from standby just as after the main zone's (section 4).
+- **While Zone 2 is off:** `Z2MUON`, `Z210` and `Z2PSBAS 52` got no echo, and none took effect. After `Z2OFF`, `Z2MU?` answers `Z2MUOFF` even if the zone was muted.
+- **An input while Zone 2 is off turns it on:** with the main zone on, `Z2TV` was echoed after 2.2 s, then `Z2ON` and `Z2SLPOFF`. Zone 2 was turned off again 8 s later (`zone2off.log`). The other zone settings weren't tried while the zone was off, since any of them might turn it on too. Volume, mute, input and settings are refused while a zone is off; turning it on is left to the power command.
+- **Volume:** `Z2UP` and `Z2DOWN` step 1 dB (`Z210` → `Z211`) and unmute, with `Z2MUOFF` after the new volume. Mute and unmute were echoed in 0.06 s.
+- **Follow main:** `Z2SOURCE` is echoed as `Z2SOURCE`, and `Z2?` then reports `Z2SOURCE` as the zone's input.
+- **Settings, with Zone 2 on:** each was echoed in under 0.1 s and restored:
+  - bass and treble (`Z2PSBAS 55`, `Z2PSTRE 47`);
+  - channel levels (`Z2CVFL 52`, `Z2CVFR 48`; the receiver answers a level change with both channels);
+  - high pass filter (`Z2HPFON`), channel setting (`Z2CSMONO`), sleep (`Z2SLP010`) and auto standby (`Z2STBY2H`).
+- **HDMI audio:** `Z2HDA PCM` got no echo and the setting stayed `THR`. The input was DVD (HDMI) with the main zone off; the condition isn't known, so the setting isn't offered.
+- **Not tried:** quick select recall, which can change the zone's volume, so zone quick select is disabled by default; Zone 3, which the X3700H doesn't have.
 
 ## 7. When settings apply
 

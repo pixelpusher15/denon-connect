@@ -42,7 +42,7 @@ Tags as in `docs/PROTOCOL.md`: `[LIVE-A]` verified live on a test AVR-X3700H, `[
 | Zone mute | `Z2MU?` queried at connect | not queried at connect (`is_volume_muted` null \[LIVE-D\]) | `Z2MU` | Custom gap |
 | Zone source parsing | `Z2<param>` mapped to SI only if param in source set | any non-ON/OFF/MU/digit payload stored as source → Zone 2 source = `SLPOFF` \[LIVE-D\] | `Z2SLP`, `Z2STBY`, `Z2CS` … | Custom bug |
 | Zone sound mode | — | — | n/a | Zones have no MS |
-| Zone tone, channel level, HPF, CS, sleep, auto-standby, HDMI audio, quick select | — (lib has Z2STBY only) | — | \[S23 9/15\] | Gap |
+| Zone tone, channel level, HPF, CS, sleep, auto-standby, HDMI audio, quick select | — (lib has Z2STBY only) | — | \[S23 9/15\] | Gap; Denon Connect has all but HDMI audio, which the X3700H ignored \[LIVE-A\] |
 | All Zone Stereo | sound mode `ALL ZONE STEREO` in list → `MNZST ON`; leaving → `MNZST OFF` | `switch.…_all_zone_stereo` (config) | `MNZST`; MS reports `ALL ZONE STEREO` | Custom derives state from MS; queries `MNZST ?` (spec form is `MNZST?`) |
 
 ## 3. Sources
@@ -250,7 +250,7 @@ What the new integration covers so far, by section above. Entity keys and Englis
 | Section | Covered | Still open |
 | --- | --- | --- |
 | 1. Media player core | Power, volume with half steps, volume step, mute, source; `volume_level` uses the official mapping (0 to 98 value / 100, so −22 dB is 0.58); playing, paused and idle from HEOS on the network input | Connectivity sensor |
-| 2. Zones | — | Milestone 5 |
+| 2. Zones | Zones 2 and 3 as child devices, turned on in the options flow: power, volume, volume step, mute and input; bass, treble, channel levels FL and FR, high pass filter, channel setting, sleep timer and auto standby, all set on the receiver, and quick select (disabled by default). `Z2SLPOFF`, `Z2UP` and the like are never read as an input; `Z2SOURCE` (follow main) is | HDMI audio (`Z2HDA PCM` ignored); quick select recall and store not tried; Zone 3 untestable on the X3700H |
 | 3. Sources | Source list from `SSFUN`/`SSSOD` plus HEOS Music and Bluetooth; input mode (`SD`) with ARC, eARC and No input shown but refused as targets | Video select (`SV`) |
 | 4. Sound modes | Sound mode select on the media player, named from `OPSML`, with working commands for every mode verified or documented (`sound_modes.py`); sound mode group select; next and previous buttons; re-read after a mode change; raw `MS` attribute and sensor; quick select (named from `SSQSNZMA`) | Commands for the input-named upmixers and decoders (Dolby, DTS and multichannel inputs), reached by next and previous until tested; quick select store |
 | 5. Audio info sensors | Decoder, mode info, sample rate, audio format | Decoded input signal |
@@ -261,3 +261,4 @@ What the new integration covers so far, by section above. Entity keys and Englis
 | 10. System | Dimmer, ECO, sleep timer, auto standby, 12 V triggers (one per `TR` line the receiver reports; the X3700H reports only `TR1`), Bluetooth transmitter and output, all zone stereo (with a settle time so the receiver doesn't stall), volume scale, muting level | Volume limit (the value is a volume step, the option set isn't known); panel and remote lock (no query answers) |
 | 11. Network / now playing | Title, artist, album, art, position and duration on the network input (`NET`) from the HEOS CLI, with play, pause, stop, next, previous, shuffle and repeat | Bluetooth (not checked); tuner |
 | 13. Services | `send_command` (raw line, admin only, optional reply with `wait_for`), `resync`, and a diagnostic button to read everything again | Dynamic EQ and Audyssey refresh services aren't needed: the switch and push updates cover them |
+| 14. Discovery / config | SSDP for Denon and Marantz `AiosDevice` (HEOS speakers abort); manual setup by address; reconfigure the address, checked against the receiver's ID; options flow for zones | Manual discovery with a blank address |

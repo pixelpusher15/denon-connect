@@ -496,6 +496,7 @@ class Receiver:
                 line,
                 setting.code,
                 timeout=timeout,
+                zone=setting.zone,
                 key=setting.map_key or None,
                 expect=encoded,
                 hold=False,
@@ -508,7 +509,7 @@ class Receiver:
             if setting.settle:
                 # Even after a timeout the receiver may still be switching.
                 self._hold_until = asyncio.get_running_loop().time() + setting.settle
-        trigger = REFRESH_ON.get(setting.code, ())
+        trigger = REFRESH_ON.get(setting.code, ()) if setting.zone is Zone.MAIN else ()
         if trigger != ():
             # Return once the receiver's new values are read, not before.
             self._refresh(trigger)
@@ -687,7 +688,12 @@ class Receiver:
         self._check_refresh(event, bool(changes), before)
 
     def _track_power_on(self, event: Event, before: str | None) -> None:
-        """Hold commands while the main zone starts up, here or anywhere else."""
+        """Hold commands while the receiver starts up, here or anywhere else.
+
+        Any zone turning on from standby starts it up: Zone 2 shows the same
+        early and late PWON and the same ignored commands as the main zone
+        (docs/PROTOCOL.md section 6, Zone 2 check).
+        """
         now = asyncio.get_running_loop().time()
         if (event.code, event.value) == ("PW", "STANDBY") or (
             (event.code, event.zone, event.value) == ("ZM", Zone.MAIN, "OFF")
@@ -704,7 +710,7 @@ class Receiver:
                 # Reported unasked once it has started up.
                 self._end_power_hold(now)
             return
-        if (event.zone, before, event.value) != (Zone.MAIN, "OFF", "ON"):
+        if (before, event.value) != ("OFF", "ON"):
             return
         recent = now - self._left_standby < POWER_ON_EARLY
         if recent or self.state.get("PW") != "ON":
@@ -714,7 +720,7 @@ class Receiver:
             self._power_started = self._left_standby if recent else now
             self._power_hold_until = self._power_started + POWER_ON_TIMEOUT
             self._power_ready_at = self._power_hold_until
-        else:
+        elif event.zone is Zone.MAIN:
             # Another zone had it on: there's no PWON to wait for.
             self._power_hold_until = now + POWER_ON_SETTLE
 

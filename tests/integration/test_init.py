@@ -176,6 +176,6 @@ async def test_failed_platform_setup_closes_the_connection(
 def test_other_device(
     unique_id: str | None, mac: str | None, serial: str | None, other: bool
 ) -> None:
-    from custom_components.denon_connect import _other_device
+    from custom_components.denon_connect.device import other_device
 
-    assert _other_device(unique_id, replace(INFO, mac=mac, serial=serial)) is other
+    assert other_device(unique_id, replace(INFO, mac=mac, serial=serial)) is other

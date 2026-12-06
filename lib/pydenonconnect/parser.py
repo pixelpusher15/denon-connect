@@ -184,6 +184,9 @@ ZONE_CODES = {
     "STBY": "STBY",
 }
 ZONE_MAP_CODES = frozenset({"CV"})
+# Zone command forms that aren't a source. "Z2SOURCE" is one: the zone
+# follows the main zone's input, listed in Deviceinfo.xml as SOURCE.
+ZONE_COMMANDS = frozenset({"?", "UP", "DOWN"})
 
 _TABLE: list[tuple[str, Kind]] = sorted(
     [(code, Kind.SCALAR) for code in SCALAR_CODES]
@@ -265,8 +268,9 @@ def _parse_zone(line: str) -> Event:
         return Event(line, zone, "ZM", "", rest, Kind.SCALAR)
     if rest.isascii() and rest.isdigit():
         return Event(line, zone, "MV", "", rest, Kind.SCALAR)
-    if rest.startswith("MVMAX") or rest == "?" or " " in rest or not rest:
+    if rest.startswith("MVMAX") or rest in ZONE_COMMANDS or " " in rest or not rest:
         # Source names have no spaces, so "Z2PSDIL ON" is an unknown subcommand.
+        # The command forms aren't sources either.
         return Event(line, zone, None, "", line, Kind.SCALAR)
     return Event(line, zone, "SI", "", rest, Kind.SCALAR)
 

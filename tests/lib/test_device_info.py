@@ -30,8 +30,14 @@ def test_parse_upnp_only() -> None:
     info = parse_device_info(None, UPNP)
     assert info.model == "AVR-X3700H"
     assert info.mac == "02:00:00:00:00:01"  # From lanMac.
-    assert info.zones == 1
+    # Only Deviceinfo.xml says how many zones there are.
+    assert info.zones is None
     assert info.capabilities == frozenset()
+
+
+def test_zones_default_to_one_when_deviceinfo_leaves_them_out() -> None:
+    info = parse_device_info(DEVICEINFO.replace(b"<DeviceZones>2", b"<DeviceZones>"), None)
+    assert info.zones == 1
 
 
 def test_parse_deviceinfo_only_falls_back_to_serial() -> None:
@@ -111,7 +117,7 @@ async def test_fetch_with_one_file_missing(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(device_info, "UPNP_PORT", port)
     try:
         info = await fetch_device_info("127.0.0.1", timeout=5)
-        assert info.zones == 1
+        assert info.zones is None
     finally:
         server.close()
         await server.wait_closed()
