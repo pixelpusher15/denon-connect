@@ -35,7 +35,9 @@ class DeviceInfo:
     serial: str | None = None
     firmware: str | None = None
     friendly_name: str | None = None
-    zones: int = 1
+    # The number of zones, main included. None when Deviceinfo.xml couldn't
+    # be read: the UPnP file doesn't say, and guessing one would hide zones.
+    zones: int | None = None
     capabilities: frozenset[str] = field(default_factory=frozenset)
 
     @property
@@ -96,9 +98,16 @@ def parse_device_info(deviceinfo: bytes | None, upnp: bytes | None) -> DeviceInf
         serial=_text(desc, "serialNumber"),
         firmware=_text(desc, "firmware_version"),
         friendly_name=_text(desc, "friendlyName"),
-        zones=int(zones) if zones and zones.isascii() and zones.isdigit() else 1,
+        zones=_zones(info, zones),
         capabilities=capabilities,
     )
+
+
+def _zones(info: ET.Element | None, zones: str | None) -> int | None:
+    """DeviceZones, or 1 when Deviceinfo.xml leaves it out; None without that file."""
+    if info is None:
+        return None
+    return int(zones) if zones and zones.isascii() and zones.isdigit() else 1
 
 
 async def read_to_end(reader: asyncio.StreamReader) -> bytes:

@@ -37,6 +37,7 @@ def test_every_recorded_line_is_known() -> None:
         ("SSINFAISFOR \x02\x07Atmos", Zone.MAIN, "SSINFAISFOR", "", "Atmos", Kind.SCALAR),
         ("Z240", Zone.ZONE2, "MV", "", "40", Kind.SCALAR),
         ("Z2DVD", Zone.ZONE2, "SI", "", "DVD", Kind.SCALAR),
+        ("Z2SOURCE", Zone.ZONE2, "SI", "", "SOURCE", Kind.SCALAR),
         ("Z2ON", Zone.ZONE2, "ZM", "", "ON", Kind.SCALAR),
         ("Z2MUOFF", Zone.ZONE2, "MU", "", "OFF", Kind.SCALAR),
         ("Z2SLPOFF", Zone.ZONE2, "SLP", "", "OFF", Kind.SCALAR),
@@ -83,6 +84,6 @@ def test_library_has_no_home_assistant_imports() -> None:
         assert "homeassistant" not in path.read_text("utf8"), path.name
 
 
-@pytest.mark.parametrize("line", ["Z2UP", "Z2DOWN", "Z2SOURCE", "Z3UP", "Z2?", "Z2MVMAX 98"])
+@pytest.mark.parametrize("line", ["Z2UP", "Z2DOWN", "Z3UP", "Z2?", "Z2MVMAX 98"])
 def test_zone_command_forms_arent_sources(line: str) -> None:
     assert parse(line).code is None

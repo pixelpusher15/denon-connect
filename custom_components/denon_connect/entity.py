@@ -24,11 +24,20 @@ from .pydenonconnect import (
     available_settings,
 )
 from .pydenonconnect.heos import HeosError, HeosNotConnectedError
-from .pydenonconnect.settings import NUMBERS, SELECTS, SWITCHES, setting_for_key
+from .pydenonconnect.settings import (
+    NUMBERS,
+    SELECTS,
+    SWITCHES,
+    ZONE_SETTINGS,
+    ZoneQuickSelectSetting,
+    setting_for_key,
+)
 
 CHANNEL_KEY = "channel_level_"
 SETTING_DOMAINS = frozenset({Platform.NUMBER, Platform.SELECT, Platform.SWITCH})
-SETTING_CODES = frozenset({s.code for s in (*SWITCHES, *SELECTS, *NUMBERS)} | {"CV", "TR"})
+SETTING_CODES = frozenset(
+    {s.code for s in (*SWITCHES, *SELECTS, *NUMBERS, *ZONE_SETTINGS)} | {"CV", "TR"}
+)
 
 
 class DenonEntity(Entity):
@@ -211,6 +220,9 @@ class DenonSettingEntity(DenonEntity):
         self.codes = frozenset(
             {setting.code, "SSQSNZMA"} if setting.key == "quick_select" else {setting.code}
         )
+        if isinstance(setting, ZoneQuickSelectSetting):
+            # Its options follow the quick selects the main zone names.
+            self.shared_codes = frozenset({"SSQSNZMA"})
         self._attr_entity_registry_enabled_default = setting.key in ENABLED_SETTINGS
         # A zone's settings are named as on the main zone, under the zone's device.
         key = setting.key.removeprefix(f"{setting.zone}_")

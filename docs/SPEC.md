@@ -203,9 +203,10 @@ The build is done when every parity row passes on a test X3700H and no workaroun
    - Now playing on the network input (`NET`) from HEOS: title, artist, album, art, position and duration, with play, pause, stop, next, previous, shuffle and repeat. Volume and mute stay on telnet. Bluetooth isn't included until checked.
 5. **Zones, discovery and polish:** zones 2/3, SSDP, options flow, translations, README. Built and tested against the fake receiver; not yet checked on the receiver.
    - Zones 2 and 3 are turned on in the options flow (none by default), which offers only the zones the receiver reports (`DeviceZones`). Each zone is a child device of the receiver with a media player (power, volume, volume step with `Z2UP`/`Z2DOWN`, mute, input from the main zone's list) and its settings: bass, treble, channel levels FL and FR, high pass filter, channel setting, HDMI audio, sleep timer, auto standby and quick select. Turning a zone off removes its device and entities. Zone 3 shares the code but can't be tested on the X3700H, which has no Zone 3.
-   - SSDP discovery matches the `AiosDevice` root device from Denon and Marantz. HEOS speakers announce the same device type; they have no receiver device information, so their discovery aborts.
+   - SSDP discovery matches the `AiosDevice` root device from Denon and Marantz. HEOS speakers announce the same device type. Discovery needs the receiver's own device information (`Deviceinfo.xml`) and an open control port, so a speaker without them aborts. No HEOS speaker was tried.
    - A reconfigure flow changes the receiver's address, and refuses a different receiver at the new one.
-   - The parser no longer reads `Z2UP`, `Z2DOWN` or `Z2SOURCE` as an input.
+   - The parser no longer reads `Z2UP` or `Z2DOWN` as an input. `Z2SOURCE` is one: the zone follows the main zone's input, offered as "Main zone source".
+   - Only turning a zone off in the options removes its device. A start-up where `Deviceinfo.xml` doesn't answer leaves the zone count unknown, and then every chosen zone is kept.
 6. **Switch-over:** the test install moved to the new integration, old integrations removed, version 1.0.0 tagged.
 
 ## Open questions and handoff notes

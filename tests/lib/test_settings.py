@@ -390,6 +390,16 @@ def test_zone_keys_resolve(key: str, zone: Zone, command: str) -> None:
     assert (setting.zone, setting.command) == (zone, command)
 
 
+def test_zone_quick_selects_follow_the_main_zones() -> None:
+    quick = setting_for_key("zone2_quick_select")
+    assert isinstance(quick, SelectSetting)
+    # The X3700H names four.
+    named = state_of(*(f"SSQSNZMAQS{n} Quick Select {n}" for n in range(1, 5)))
+    assert list(quick.options_for(named).values()) == [f"quick_select_{n}" for n in range(1, 5)]
+    # The documents list five, used until the receiver names any.
+    assert len(quick.options_for(State())) == 5
+
+
 def test_only_front_channels_have_zone_levels() -> None:
     assert setting_for_key("zone2_channel_level_c") is None
     assert zone_channel_level(Zone.ZONE2, "FL").map_key == "FL"

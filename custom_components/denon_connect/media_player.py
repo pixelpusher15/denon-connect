@@ -31,6 +31,10 @@ PARALLEL_UPDATES = 1
 # official integration shows for them (docs/PARITY.md section 3).
 UNNAMED_SOURCES = {"NET": "HEOS Music", "BT": "Bluetooth"}
 
+# A zone can follow the main zone's input: Z2SOURCE, listed as SOURCE among
+# Zone 2's inputs in Deviceinfo.xml.
+FOLLOW_MAIN = {"Main zone source": "SOURCE"}
+
 # Inputs that play through HEOS. On another input HEOS still reports the
 # last network track, stale, so now playing shows only on these
 # (docs/protocol/HEOS.md, live check). Bluetooth isn't verified yet.
@@ -330,16 +334,19 @@ class DenonZonePlayer(DenonEntity, MediaPlayerEntity):
     def is_volume_muted(self) -> bool | None:
         return self._receiver.state.muted(self.zone)
 
+    def _sources(self) -> dict[str, str]:
+        return {**receiver_sources(self._receiver.state), **FOLLOW_MAIN}
+
     @property
     def source_list(self) -> list[str] | None:
-        return list(receiver_sources(self._receiver.state)) or None
+        return list(self._sources())
 
     @property
     def source(self) -> str | None:
         code = self._receiver.state.source(self.zone)
         if code is None:
             return None
-        names = {code: name for name, code in receiver_sources(self._receiver.state).items()}
+        names = {code: name for name, code in self._sources().items()}
         return names.get(code, code)
 
     async def async_turn_on(self) -> None:
@@ -361,7 +368,7 @@ class DenonZonePlayer(DenonEntity, MediaPlayerEntity):
         await self._command(self._receiver.set_mute(mute, self.zone))
 
     async def async_select_source(self, source: str) -> None:
-        code = receiver_sources(self._receiver.state).get(source)
+        code = self._sources().get(source)
         if code is None:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,

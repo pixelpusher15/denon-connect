@@ -94,7 +94,7 @@ How `pydenonconnect` applies these (`connection.py`, `client.py`):
 | --- | --- | --- | --- |
 | Master volume (MV, Z2, Z3) | Absolute 0–98 in 0.5 steps; 2 digits for whole, 3 digits with trailing `5` for half; `80` = 0 dB; `00` = "---" (min). Relative dB = abs − 80 | `MV98`=+18.0, `MV805`=+0.5, `MV80`=0, `MV795`=−0.5, `MV005`=−79.5, `MV00`=min | \[S23 4/15 I, 10/15 Volume\_CMD\] |
 | `MVMAX nn` | Unsolicited companion of MV; current maximum (volume limit). Undocumented. Lib ignores it; custom uses it as the 0..1 ceiling | `MVMAX 76` (raw max 76 \[LIVE-D\]) | \[LIB api.py\], \[CUS parser.py\] \[UNDOC\] |
-| Levels (CV, PSSWL\*, PSCLV, Z2CV\*) | 38–62 ↔ −12..+12 dB, 50 = 0 dB, 0.5 dB steps with trailing `5`; subwoofer `00` = off | `575` = +7.5 dB, `455` = −4.5 dB | \[S23 5/15, 7/15\]; \[LIVE-A\] for PSCLV/PSSWL/PSSWL2 |
+| Levels (CV, PSSWL\*, PSCLV, Z2CV\*) | 38–62 ↔ −12..+12 dB, 50 = 0 dB, 0.5 dB steps with trailing `5` (`Z2CV` is two digits only, so 1 dB steps \[S23 9/15\]); subwoofer `00` = off | `575` = +7.5 dB, `455` = −4.5 dB | \[S23 5/15, 7/15\]; \[LIVE-A\] for PSCLV/PSSWL/PSSWL2 |
 | Tone (PSBAS/PSTRE) | 00–99, 50 = 0 dB, operable 44–56 (−6..+6), 1 dB step | `PSBAS 53` = +3 dB | \[S23 6/15\]; lib sends `value+44` for 0..12 \[LIB tonecontrol.py\] |
 | Zone tone (Z2PSBAS/TRE) | 40–60 = −10..+10 dB |  | \[S23 9/15\] |
 | LFE (PSLFE) | 00 = 0 dB, 10 = −10 dB (positive digits mean attenuation) | `PSLFE 05` = −5 dB | \[S23 7/15\]; lib negates on parse \[LIB volume.py\] |
@@ -308,7 +308,7 @@ Reported-only MS strings on FY23 (from \[S23 6/15\], X = supported): `DOLBY ATMO
 
 | Function | Set | Query | Event/response | Values | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Source | `Z2<src>`, `Z2SOURCE` (follow main) | `Z2?` | `Z2<src>` | same as SI |  |
+| Source | `Z2<src>`, `Z2SOURCE` (follow main) | `Z2?` | `Z2<src>` | same as SI, plus `SOURCE` | X3700H Deviceinfo.xml lists `SOURCE` first among Zone 2's inputs \[CAP\] |
 | Quick select | `Z2QUICKn[ MEMORY]` | `Z2QUICK ?` |  |  |  |
 | Channel setting | `Z2CSST\|MONO` | `Z2CS?` |  |  | X3800H+ |
 | Channel level | `Z2CVFL\|FR nn` | `Z2CV?` |  | 38–62 |  |

@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
@@ -22,7 +23,7 @@ from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig
 from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
 
 from .const import DEVICE_INFO_TIMEOUT, DOMAIN, TELNET_CHECK_TIMEOUT
-from .device import ZONES
+from .device import ZONES, chosen_zones
 from .pydenonconnect import DeviceInfo, DeviceInfoError, fetch_device_info
 from .pydenonconnect.protocol import PORT
 
@@ -115,6 +116,9 @@ class DenonConnectConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="not_supported")
         except CannotConnectError:
             return self.async_abort(reason="cannot_connect")
+        if info.zones is None:
+            # Only the UPnP file answered, as on a HEOS speaker: no receiver here.
+            return self.async_abort(reason="not_supported")
         if not info.unique_id:
             return self.async_abort(reason="no_unique_id")
         await self.async_set_unique_id(info.unique_id)
@@ -167,16 +171,25 @@ class DenonConnectConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class DenonConnectOptionsFlow(OptionsFlow):
-    """Turn Zones 2 and 3 on or off. Each zone turned on gets its own device."""
+class DenonConnectOptionsFlow(OptionsFlowWithReload):
+    """Turn Zones 2 and 3 on or off. Each zone turned on gets its own device.
+
+    Saving reloads the entry, which adds or removes the zones' devices.
+    """
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(data={"zones": user_input.get("zones", [])})
         entry = self.config_entry
-        # The receiver says how many zones it has; until it's loaded, offer all.
-        zones = entry.runtime_data.info.zones if entry.state is ConfigEntryState.LOADED else 3
-        offered = [str(number) for number in sorted(ZONES) if number <= zones]
+        # The receiver says how many zones it has. Until it does, offer all;
+        # a zone already chosen is always offered, so it can be turned off.
+        zones = entry.runtime_data.info.zones if entry.state is ConfigEntryState.LOADED else None
+        chosen = {number for number, zone in ZONES.items() if zone in chosen_zones(entry.options)}
+        offered = [
+            str(number)
+            for number in sorted(ZONES)
+            if zones is None or number <= zones or number in chosen
+        ]
         if not offered:
             return self.async_abort(reason="no_zones")
         schema = vol.Schema(

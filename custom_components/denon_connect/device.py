@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from homeassistant.helpers.device_registry import (
     CONNECTION_NETWORK_MAC,
     ChildDeviceInfo,
@@ -43,13 +45,20 @@ def zone_device_info(device_id: str, parent_device_id: str, zone: Zone) -> Child
     )
 
 
-def enabled_zones(options: dict[str, object], zones: int) -> tuple[Zone, ...]:
-    """The zones the user turned on, that this receiver has."""
+def chosen_zones(options: Mapping[str, object]) -> tuple[Zone, ...]:
+    """The zones the user turned on in the options."""
     chosen = options.get("zones", [])
     if not isinstance(chosen, list):
         return ()
-    return tuple(
-        ZONES[number]
-        for number in sorted(ZONES)
-        if number <= zones and str(number) in {str(item) for item in chosen}
-    )
+    picked = {str(item) for item in chosen}
+    return tuple(ZONES[number] for number in sorted(ZONES) if str(number) in picked)
+
+
+def enabled_zones(options: Mapping[str, object], zones: int | None) -> tuple[Zone, ...]:
+    """The zones the user turned on, that this receiver has.
+
+    `zones` is None when the receiver didn't say this time; then every chosen
+    zone is set up rather than any dropped.
+    """
+    numbers = {zone: number for number, zone in ZONES.items()}
+    return tuple(zone for zone in chosen_zones(options) if zones is None or numbers[zone] <= zones)

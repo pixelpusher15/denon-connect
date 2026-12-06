@@ -184,8 +184,9 @@ ZONE_CODES = {
     "STBY": "STBY",
 }
 ZONE_MAP_CODES = frozenset({"CV"})
-# Zone command forms that can come back as a line but aren't a source.
-ZONE_COMMANDS = frozenset({"?", "UP", "DOWN", "SOURCE"})
+# Zone command forms that aren't a source. "Z2SOURCE" is one: the zone
+# follows the main zone's input, listed in Deviceinfo.xml as SOURCE.
+ZONE_COMMANDS = frozenset({"?", "UP", "DOWN"})
 
 _TABLE: list[tuple[str, Kind]] = sorted(
     [(code, Kind.SCALAR) for code in SCALAR_CODES]

@@ -47,7 +47,7 @@ To change the address later, open the receiver's menu on the integration page an
 
 ### Options
 
-**Zones:** Zones 2 and 3 are off by default. Turn on the ones you use, and each gets its own device under the receiver, named "Zone 2" and so on. Only the zones the receiver reports are offered. Turning a zone off removes its device and entities.
+**Zones:** Zones 2 and 3 are off by default. Turn on the ones you use, and each gets its own device under the receiver, named "Zone 2" and so on. Only the zones the receiver reports are offered; while it hasn't reported them yet, both are. Turning a zone off removes its device and entities.
 
 ## Entities
 

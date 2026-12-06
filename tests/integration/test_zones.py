@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.components.media_player import (
@@ -89,8 +91,8 @@ async def test_no_zones_unless_turned_on(hass: HomeAssistant, entry: MockConfigE
 
 async def test_zone_is_a_child_device(hass: HomeAssistant, zone_entry: MockConfigEntry) -> None:
     registry = dr.async_get(hass)
-    parent = registry.async_get_device(identifiers={(DOMAIN, INFO.unique_id)})
-    assert parent is not None
+    devices = dr.async_entries_for_config_entry(registry, zone_entry.entry_id)
+    parent = next(d for d in devices if (DOMAIN, INFO.unique_id) in d.identifiers)
     children = dr.async_entries_for_parent_device(registry, parent.id)
     assert len(children) == 1
     assert children[0].identifiers == {(DOMAIN, f"{INFO.unique_id}_zone2")}
@@ -133,8 +135,31 @@ async def test_zone_player_commands(
     await call(hass, SERVICE_TURN_OFF)
     assert fake.received[-1] == "Z2OFF"
     assert hass.states.get(ZONE2).state == STATE_OFF
-    # The main zone stays on.
-    assert hass.states.get(MAIN).state == STATE_ON
+    # The main zone stays on (playing, from HEOS).
+    assert hass.states.get(MAIN).state != STATE_OFF
+
+
+async def test_zone_can_follow_the_main_zone(
+    hass: HomeAssistant, zone_entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    assert "Main zone source" in hass.states.get(ZONE2).attributes[ATTR_INPUT_SOURCE_LIST]
+    await call(hass, SERVICE_SELECT_SOURCE, **{ATTR_INPUT_SOURCE: "Main zone source"})
+    assert fake.received[-1] == "Z2SOURCE"
+    assert hass.states.get(ZONE2).attributes[ATTR_INPUT_SOURCE] == "Main zone source"
+
+
+async def test_a_partial_fetch_keeps_the_zone(
+    hass: HomeAssistant, zone_entry: MockConfigEntry
+) -> None:
+    # Deviceinfo.xml didn't answer this time, so the zone count is unknown.
+    with patch(
+        "custom_components.denon_connect.fetch_device_info",
+        AsyncMock(return_value=replace(INFO, zones=None)),
+    ):
+        assert await hass.config_entries.async_reload(zone_entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.states.get(ZONE2) is not None
+    assert zone_entities(hass, zone_entry) != []
 
 
 async def test_zone_unknown_source(hass: HomeAssistant, zone_entry: MockConfigEntry) -> None:
@@ -145,7 +170,12 @@ async def test_zone_unknown_source(hass: HomeAssistant, zone_entry: MockConfigEn
 async def test_zone_changes_update_only_the_zone(
     hass: HomeAssistant, zone_entry: MockConfigEntry, fake: FakeReceiver
 ) -> None:
+    seen = asyncio.Event()
+    zone_entry.runtime_data.receiver.add_listener(
+        lambda changes: seen.set() if any(c.code == "MU" for c in changes) else None
+    )
     fake.change("Z2MUON")
+    await asyncio.wait_for(seen.wait(), timeout=5)
     await hass.async_block_till_done()
     assert hass.states.get(ZONE2).attributes[ATTR_MEDIA_VOLUME_MUTED] is True
     assert hass.states.get(MAIN).attributes[ATTR_MEDIA_VOLUME_MUTED] is False

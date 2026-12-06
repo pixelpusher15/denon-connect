@@ -189,6 +189,26 @@ class QuickSelectSetting(SelectSetting):
         }
 
 
+# Zone quick selects as the documents list them: Z2QUICK1 to Z2QUICK5.
+ZONE_QUICK_SELECTS = {str(number): f"quick_select_{number}" for number in range(1, 6)}
+
+
+@dataclass(frozen=True, kw_only=True)
+class ZoneQuickSelectSetting(SelectSetting):
+    """A zone's quick select: as many as the main zone names, 1 to 5 if it names none.
+
+    The X3700H names four (SSQSNZMA); the documents list Z2QUICK1 to 5.
+    """
+
+    options: Mapping[str, str] = field(default_factory=lambda: dict(ZONE_QUICK_SELECTS))
+
+    def options_for(self, state: State) -> Mapping[str, str]:
+        names = state.get_map("SSQSNZMA")
+        numbers = sorted(key[2:] for key in names if key.startswith("QS") and key[2:].isdigit())
+        known = {number: self.options[number] for number in numbers if number in self.options}
+        return known or self.options
+
+
 @dataclass(frozen=True, kw_only=True)
 class NumberSetting(Setting):
     minimum: float
@@ -802,7 +822,6 @@ def trigger(number: str) -> SwitchSetting:
 # Zone 2 and 3 settings, from docs/PROTOCOL.md sections 2, 3.12 and 3.13
 # (FY23 sheet, page 9). Each key starts with the zone: "zone2_bass".
 ZONE_STANDBY = {"OFF": "off", "2H": "2_hours", "4H": "4_hours", "8H": "8_hours"}
-ZONE_QUICK_SELECTS = {str(number): f"quick_select_{number}" for number in range(1, 6)}
 
 
 def zone_settings(zone: Zone) -> tuple[Setting, ...]:
@@ -863,12 +882,8 @@ def zone_settings(zone: Zone) -> tuple[Setting, ...]:
             zone=zone,
             options=ZONE_STANDBY,
         ),
-        SelectSetting(
-            key=f"{zone}_quick_select",
-            code="MSQUICK",
-            command=f"{prefix}QUICK",
-            zone=zone,
-            options=ZONE_QUICK_SELECTS,
+        ZoneQuickSelectSetting(
+            key=f"{zone}_quick_select", code="MSQUICK", command=f"{prefix}QUICK", zone=zone
         ),
     )
 

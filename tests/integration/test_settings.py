@@ -53,7 +53,8 @@ async def test_everyday_settings_enabled_and_categorized(
     }
     # Subwoofers 3 and 4 exist only on FY23 models.
     absent = {"subwoofer_3_level", "subwoofer_4_level"}
-    assert enabled == (ENABLED_SETTINGS - absent) | {"sound_mode_group"}
+    main_zone = {key for key in ENABLED_SETTINGS if not key.startswith(("zone2_", "zone3_"))}
+    assert enabled == (main_zone - absent) | {"sound_mode_group"}
     assert len(enabled) <= 26  # docs/ENTITIES.md T1 budget
 
 

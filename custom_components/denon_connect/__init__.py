@@ -13,7 +13,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONNECT_TIMEOUT, DEVICE_INFO_TIMEOUT, DOMAIN
-from .device import enabled_zones, main_device_info, zone_identifier
+from .device import chosen_zones, enabled_zones, main_device_info, zone_identifier
 from .pydenonconnect import DeviceInfo, DeviceInfoError, Receiver, Zone, fetch_device_info
 from .pydenonconnect.heos import HeosClient
 from .services import async_setup_services
@@ -103,8 +103,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> boo
     parent = registry.async_get_or_create(
         config_entry_id=entry.entry_id, **main_device_info(info, host, device_id)
     )
-    zones = enabled_zones(dict(entry.options), info.zones)
-    _remove_other_zones(registry, parent.id, device_id, zones)
+    # Only the user's choice removes a zone: a partly failed fetch can leave
+    # the receiver's zone count unknown, which mustn't cost the zone its device.
+    _remove_other_zones(registry, parent.id, device_id, chosen_zones(entry.options))
+    zones = enabled_zones(entry.options, info.zones)
     entry.runtime_data = DenonRuntimeData(
         receiver=receiver,
         heos=heos,
@@ -119,7 +121,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> boo
         await close()
 
     # Home Assistant doesn't unload entries when it stops.
-    entry.async_on_unload(entry.add_update_listener(_options_changed))
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, close_on_stop))
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -140,11 +141,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> bo
     else:
         data.unloading = False
     return unloaded
-
-
-async def _options_changed(hass: HomeAssistant, entry: DenonConfigEntry) -> None:
-    """Zones turned on or off: set up again, which adds or removes their devices."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 def _remove_other_zones(

@@ -178,6 +178,14 @@ async def test_discovery_aborts_on_what_isnt_a_receiver(
     assert result["reason"] == reason
 
 
+async def test_discovery_needs_the_receivers_device_info(hass: HomeAssistant) -> None:
+    # Only the UPnP file answered: a HEOS speaker, not a receiver.
+    with patch(VALIDATE, AsyncMock(return_value=replace(INFO, zones=None))):
+        result = await discover(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_supported"
+
+
 async def test_discovery_without_an_address_aborts(hass: HomeAssistant) -> None:
     result = await discover(hass, location="")
     assert result["type"] is FlowResultType.ABORT
