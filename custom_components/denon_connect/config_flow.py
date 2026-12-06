@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import logging
 from typing import Any
 from urllib.parse import urlparse
@@ -23,7 +24,7 @@ from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig
 from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
 
 from .const import DEVICE_INFO_TIMEOUT, DOMAIN, TELNET_CHECK_TIMEOUT
-from .device import ZONES, chosen_zones
+from .device import ZONES, chosen_zones, other_device, same_device
 from .pydenonconnect import DeviceInfo, DeviceInfoError, fetch_device_info
 from .pydenonconnect.protocol import PORT
 
@@ -41,15 +42,23 @@ class NotReceiverError(CannotConnectError):
 
 
 async def validate(host: str) -> DeviceInfo:
-    """Read the device information and check the control port is open.
+    """Read the device information and check the control port is open."""
+    info = await read_info(host)
+    await check_port(host)
+    return info
 
-    The control port is closed while the receiver's Network Control setting
-    is "Off in Standby" and the receiver is off.
-    """
+
+async def read_info(host: str) -> DeviceInfo:
     try:
-        info = await fetch_device_info(host, timeout=DEVICE_INFO_TIMEOUT)
+        return await fetch_device_info(host, timeout=DEVICE_INFO_TIMEOUT)
     except DeviceInfoError as error:
         raise NotReceiverError from error
+
+
+async def check_port(host: str) -> None:
+    """The control port is closed while the receiver's Network Control
+    setting is "Off in Standby" and the receiver is off.
+    """
     try:
         _, writer = await asyncio.wait_for(
             asyncio.open_connection(host, PORT), TELNET_CHECK_TIMEOUT
@@ -59,11 +68,19 @@ async def validate(host: str) -> DeviceInfo:
     writer.close()
     with contextlib.suppress(OSError):
         await writer.wait_closed()
-    return info
 
 
 def _title(info: DeviceInfo) -> str:
     return info.friendly_name or f"{info.manufacturer} {info.model}"
+
+
+def _is_address(host: str) -> bool:
+    """Whether a host is an IP address rather than a name."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
 
 
 class DenonConnectConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -110,19 +127,30 @@ class DenonConnectConfigFlow(ConfigFlow, domain=DOMAIN):
         if not host:
             return self.async_abort(reason="not_supported")
         self._async_abort_entries_match({CONF_HOST: host})
+        # The device information comes first: a HEOS speaker has no control
+        # port either, and should abort as not a receiver.
         try:
-            info = await validate(host)
+            info = await read_info(host)
         except NotReceiverError:
             return self.async_abort(reason="not_supported")
-        except CannotConnectError:
-            return self.async_abort(reason="cannot_connect")
         if info.zones is None:
             # Only the UPnP file answered, as on a HEOS speaker: no receiver here.
             return self.async_abort(reason="not_supported")
         if not info.unique_id:
             return self.async_abort(reason="no_unique_id")
+        for entry in self._async_current_entries(include_ignore=False):
+            # Set up under its serial, say, while this fetch found a MAC too.
+            if entry.unique_id != info.unique_id and same_device(entry.unique_id, info):
+                return self.async_abort(reason="already_configured")
         await self.async_set_unique_id(info.unique_id)
-        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        known = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, info.unique_id)
+        # A host name the user typed outlasts address changes; keep it.
+        keep = known is not None and not _is_address(known.data.get(CONF_HOST, ""))
+        self._abort_if_unique_id_configured(updates=None if keep else {CONF_HOST: host})
+        try:
+            await check_port(host)
+        except CannotConnectError:
+            return self.async_abort(reason="cannot_connect")
         self._host, self._info = host, info
         self.context["title_placeholders"] = {"name": _title(info)}
         return await self.async_step_confirm()
@@ -159,8 +187,8 @@ class DenonConnectConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 if not info.unique_id:
                     return self.async_abort(reason="no_unique_id")
-                await self.async_set_unique_id(info.unique_id)
-                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                if other_device(entry.unique_id, info):
+                    return self.async_abort(reason="wrong_device")
                 return self.async_update_reload_and_abort(entry, data_updates={CONF_HOST: host})
         return self.async_show_form(
             step_id="reconfigure",

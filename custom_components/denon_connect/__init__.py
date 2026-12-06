@@ -13,7 +13,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONNECT_TIMEOUT, DEVICE_INFO_TIMEOUT, DOMAIN
-from .device import chosen_zones, enabled_zones, main_device_info, zone_identifier
+from .device import enabled_zones, main_device_info, other_device, zone_identifier
 from .pydenonconnect import DeviceInfo, DeviceInfoError, Receiver, Zone, fetch_device_info
 from .pydenonconnect.heos import HeosClient
 from .services import async_setup_services
@@ -73,7 +73,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> boo
             translation_placeholders={"host": host},
         ) from error
 
-    if _other_device(entry.unique_id, info):
+    if other_device(entry.unique_id, info):
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="wrong_device",
@@ -100,13 +100,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> boo
     device_id = entry.unique_id or info.unique_id or host
     # Zone devices are children of the receiver's device, which must exist first.
     registry = dr.async_get(hass)
-    parent = registry.async_get_or_create(
-        config_entry_id=entry.entry_id, **main_device_info(info, host, device_id)
-    )
-    # Only the user's choice removes a zone: a partly failed fetch can leave
-    # the receiver's zone count unknown, which mustn't cost the zone its device.
-    _remove_other_zones(registry, parent.id, device_id, chosen_zones(entry.options))
+    device_info = main_device_info(info, host, device_id)
+    # Core 2026.12 made DeviceInfo a dataclass and deprecated unpacking it;
+    # before 2026.12 it's a TypedDict and this method doesn't exist.
+    from_info = getattr(registry, "async_get_or_create_from_info", None)
+    if from_info is not None:
+        parent = from_info(config_entry_id=entry.entry_id, device_info=device_info)
+    else:  # pragma: no cover - Core before 2026.12
+        parent = registry.async_get_or_create(config_entry_id=entry.entry_id, **device_info)
+    # A partly failed fetch can leave the receiver's zone count unknown, which
+    # mustn't cost a chosen zone its device: enabled_zones keeps them all then.
     zones = enabled_zones(entry.options, info.zones)
+    _remove_other_zones(registry, parent.id, device_id, zones)
     entry.runtime_data = DenonRuntimeData(
         receiver=receiver,
         heos=heos,
@@ -146,21 +151,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> bo
 def _remove_other_zones(
     registry: dr.DeviceRegistry, parent_id: str, device_id: str, zones: tuple[Zone, ...]
 ) -> None:
-    """Remove the devices of zones the user turned off, with their entities."""
+    """Remove the devices of zones not set up this time, with their entities."""
     keep = {zone_identifier(device_id, zone) for zone in zones}
     for child in dr.async_entries_for_parent_device(registry, parent_id):
         if not child.identifiers & keep:
             registry.async_remove_device(child.id)
-
-
-def _other_device(unique_id: str | None, info: DeviceInfo) -> bool:
-    """Whether a different receiver now answers at the entry's address.
-
-    Compares like with like: the entry's ID is a MAC address when the config
-    flow found one, else a serial. A missing value is never a mismatch.
-    """
-    if not unique_id:
-        return False
-    if ":" in unique_id:
-        return info.mac is not None and info.mac != unique_id
-    return info.serial is not None and info.serial != unique_id

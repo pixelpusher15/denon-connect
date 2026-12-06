@@ -162,6 +162,22 @@ async def test_a_partial_fetch_keeps_the_zone(
     assert zone_entities(hass, zone_entry) != []
 
 
+async def test_a_zone_the_receiver_lacks_has_no_device(
+    hass: HomeAssistant, zone_entry: MockConfigEntry
+) -> None:
+    # Chosen while the count was unknown; the receiver now says it has one zone.
+    with patch(
+        "custom_components.denon_connect.fetch_device_info",
+        AsyncMock(return_value=replace(INFO, zones=1)),
+    ):
+        assert await hass.config_entries.async_reload(zone_entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.states.get(ZONE2) is None
+    assert zone_entities(hass, zone_entry) == []
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), zone_entry.entry_id)
+    assert len(devices) == 1
+
+
 async def test_a_zone_that_is_off_refuses_changes(
     hass: HomeAssistant, zone_entry: MockConfigEntry, fake: FakeReceiver
 ) -> None:
@@ -228,6 +244,7 @@ async def test_zone_settings(
     # Everyday settings on, the rest one click away.
     assert entities["zone2_bass"].disabled_by is None
     assert entities["zone2_high_pass_filter"].disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert entities["zone2_quick_select"].disabled_by is er.RegistryEntryDisabler.INTEGRATION
     bass = entities["zone2_bass"].entity_id
     assert registry.async_get(bass).device_id != registry.async_get(MAIN).device_id
     assert float(hass.states.get(bass).state) == 0

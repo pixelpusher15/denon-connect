@@ -72,8 +72,8 @@ A zone's entities belong to its device. The player's entity ID follows the devic
 | Zone entity | Tier |
 | --- | --- |
 | Media player | Enabled |
-| Bass, treble, sleep timer, quick select | Enabled, config |
-| Channel levels FL and FR, high pass filter, channel setting, auto standby | Disabled, config |
+| Bass, treble, sleep timer | Enabled, config |
+| Channel levels FL and FR, high pass filter, channel setting, auto standby, quick select | Disabled, config. Quick select recall wasn't tried on the receiver |
 
 The options flow is for structural choices like this. It doesn't offer feature-group checkboxes, because disabled-by-default already does that job.
 

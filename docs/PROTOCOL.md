@@ -310,7 +310,7 @@ Reported-only MS strings on FY23 (from \[S23 6/15\], X = supported): `DOLBY ATMO
 | --- | --- | --- | --- | --- | --- |
 | Source | `Z2<src>`, `Z2SOURCE` (follow main) | `Z2?` | `Z2<src>` | same as SI, plus `SOURCE` | X3700H Deviceinfo.xml lists `SOURCE` first among Zone 2's inputs \[CAP\] |
 | Quick select | `Z2QUICKn[ MEMORY]` | `Z2QUICK ?` |  |  |  |
-| Channel setting | `Z2CSST\|MONO` | `Z2CS?` |  |  | X3800H+ |
+| Channel setting | `Z2CSST\|MONO` | `Z2CS?` |  |  | The sheet says X3800H and later, but the X3700H answers `Z2CSST` and confirmed `Z2CSMONO` \[LIVE-A\] |
 | Channel level | `Z2CVFL\|FR nn` | `Z2CV?` |  | 38–62 |  |
 | HPF | `Z2HPFON\|OFF` | `Z2HPF?` |  |  |  |
 | Tone | `Z2PSBAS nn`, `Z2PSTRE nn` | `Z2PSBAS ?` |  | 40–60 |  |
@@ -502,6 +502,7 @@ The library drove Zone 2 from standby, with the main zone off, and restored ever
   - a late `PWON`, with `Z2ON` again, 9.3 s and 11.6 s after `Z2ON` was sent.
 - **Commands during start-up:** a bass probe was ignored or confirmed late in the first 4 s, then confirmed from 4 to 6 s. `Z2TV`, sent 7.5 s in, got no echo. `Z2SOURCE`, at 9.6 s, was confirmed only with the late `PWON`. `Z2DVD`, sent 1.6 s after the late `PWON`, was confirmed 2 s later. In the first run, `Z210` and `Z2MUON` sent right after the echo were ignored, and `Z2OFF` took 2.6 s. The library now holds after a zone's power-on from standby just as after the main zone's (section 4).
 - **While Zone 2 is off:** `Z2MUON`, `Z210` and `Z2PSBAS 52` got no echo, and none took effect. After `Z2OFF`, `Z2MU?` answers `Z2MUOFF` even if the zone was muted.
+- **An input while Zone 2 is off turns it on:** with the main zone on, `Z2TV` was echoed after 2.2 s, then `Z2ON` and `Z2SLPOFF`. Zone 2 was turned off again 8 s later (`zone2off.log`). The other zone settings weren't tried while the zone was off, since any of them might turn it on too. Volume, mute, input and settings are refused while a zone is off; turning it on is left to the power command.
 - **Volume:** `Z2UP` and `Z2DOWN` step 1 dB (`Z210` → `Z211`) and unmute, with `Z2MUOFF` after the new volume. Mute and unmute were echoed in 0.06 s.
 - **Follow main:** `Z2SOURCE` is echoed as `Z2SOURCE`, and `Z2?` then reports `Z2SOURCE` as the zone's input.
 - **Settings, with Zone 2 on:** each was echoed in under 0.1 s and restored:
@@ -509,7 +510,7 @@ The library drove Zone 2 from standby, with the main zone off, and restored ever
   - channel levels (`Z2CVFL 52`, `Z2CVFR 48`; the receiver answers a level change with both channels);
   - high pass filter (`Z2HPFON`), channel setting (`Z2CSMONO`), sleep (`Z2SLP010`) and auto standby (`Z2STBY2H`).
 - **HDMI audio:** `Z2HDA PCM` got no echo and the setting stayed `THR`. The input was DVD (HDMI) with the main zone off; the condition isn't known, so the setting isn't offered.
-- **Not tried:** quick select recall, which can change the zone's volume; Zone 3, which the X3700H doesn't have.
+- **Not tried:** quick select recall, which can change the zone's volume, so zone quick select is disabled by default; Zone 3, which the X3700H doesn't have.
 
 ## 7. When settings apply
 

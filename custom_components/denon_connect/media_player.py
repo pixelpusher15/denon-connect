@@ -356,7 +356,13 @@ class DenonZonePlayer(DenonEntity, MediaPlayerEntity):
         await self._command(self._receiver.set_power(False, self.zone))
 
     def _require_on(self) -> None:
-        """Zone 2 ignores volume, mute and input while it's off (live check)."""
+        """Refuse what a zone can't take while it's off.
+
+        Zone 2 ignored volume and mute while off. An input turned it on, with
+        the echo after 2.2 s, past the command timeout, and without the hold
+        that turning on from standby needs; so turning on stays turn_on's job
+        (docs/PROTOCOL.md section 6, "Zone 2 check").
+        """
         if self._receiver.state.power(self.zone) is False:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="zone_off")
 

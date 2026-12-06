@@ -827,7 +827,11 @@ ZONE_STANDBY = {"OFF": "off", "2H": "2_hours", "4H": "4_hours", "8H": "8_hours"}
 
 
 def zone_on(zone: Zone) -> Callable[[State], str | None]:
-    """A zone's settings apply only while the zone is on."""
+    """A zone's settings apply only while the zone is on.
+
+    Zone 2 ignored bass while off. The other settings weren't tried while
+    off, since an input sent then turned the zone on.
+    """
 
     def gate(state: State) -> str | None:
         return ZONE_OFF if state.power(zone) is False else None

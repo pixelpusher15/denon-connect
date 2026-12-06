@@ -32,6 +32,26 @@ def main_device_info(info: ReceiverInfo, host: str, device_id: str) -> DeviceInf
     )
 
 
+def other_device(unique_id: str | None, info: ReceiverInfo) -> bool:
+    """Whether a different receiver now answers at the entry's address.
+
+    Compares like with like: the entry's ID is a MAC address when the config
+    flow found one, else a serial. A missing value is never a mismatch.
+    """
+    if not unique_id:
+        return False
+    if ":" in unique_id:
+        return info.mac is not None and info.mac != unique_id
+    return info.serial is not None and info.serial != unique_id
+
+
+def same_device(unique_id: str | None, info: ReceiverInfo) -> bool:
+    """Whether the receiver is the one the entry's ID names, compared like with like."""
+    if not unique_id:
+        return False
+    return unique_id == (info.mac if ":" in unique_id else info.serial)
+
+
 def zone_identifier(device_id: str, zone: Zone) -> tuple[str, str]:
     return (DOMAIN, f"{device_id}_{zone}")
 

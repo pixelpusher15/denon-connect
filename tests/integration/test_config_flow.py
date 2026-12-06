@@ -20,7 +20,7 @@ from custom_components.denon_connect.config_flow import (
     validate,
 )
 from custom_components.denon_connect.const import DOMAIN
-from custom_components.denon_connect.pydenonconnect import DeviceInfoError
+from custom_components.denon_connect.pydenonconnect import DeviceInfo, DeviceInfoError
 
 VALIDATE = "custom_components.denon_connect.config_flow.validate"
 SETUP = "custom_components.denon_connect.async_setup_entry"
@@ -125,16 +125,29 @@ def ssdp(location: str | None = f"http://{HOST}:60006/upnp/desc/aios_device/aios
     )
 
 
-async def discover(hass: HomeAssistant, location: str | None = None) -> dict:
-    info = ssdp() if location is None else ssdp(location)
-    return await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_SSDP}, data=info
+READ_INFO = "custom_components.denon_connect.config_flow.read_info"
+CHECK_PORT = "custom_components.denon_connect.config_flow.check_port"
+
+
+async def discover(
+    hass: HomeAssistant,
+    location: str | None = None,
+    info: DeviceInfo | Exception = INFO,
+    port: Exception | None = None,
+) -> dict:
+    found = (
+        AsyncMock(side_effect=info) if isinstance(info, Exception) else AsyncMock(return_value=info)
     )
+    with patch(READ_INFO, found), patch(CHECK_PORT, AsyncMock(side_effect=port)):
+        return await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_SSDP},
+            data=ssdp() if location is None else ssdp(location),
+        )
 
 
 async def test_discovered_receiver_is_confirmed(hass: HomeAssistant) -> None:
-    with patch(VALIDATE, AsyncMock(return_value=INFO)):
-        result = await discover(hass)
+    result = await discover(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "confirm"
     assert result["description_placeholders"] == {"name": "Denon Receiver", "host": HOST}
@@ -147,41 +160,59 @@ async def test_discovered_receiver_is_confirmed(hass: HomeAssistant) -> None:
 async def test_discovery_updates_a_known_receivers_address(hass: HomeAssistant) -> None:
     existing = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: "192.0.2.99"}, unique_id=INFO.mac)
     existing.add_to_hass(hass)
-    with patch(VALIDATE, AsyncMock(return_value=INFO)):
-        result = await discover(hass)
+    result = await discover(hass)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert existing.data[CONF_HOST] == HOST
 
 
+async def test_discovery_keeps_a_host_name(hass: HomeAssistant) -> None:
+    # A name the user typed outlasts the receiver's address changing.
+    existing = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: "avr.example"}, unique_id=INFO.mac)
+    existing.add_to_hass(hass)
+    result = await discover(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert existing.data[CONF_HOST] == "avr.example"
+
+
+async def test_discovery_knows_a_receiver_set_up_by_serial(hass: HomeAssistant) -> None:
+    MockConfigEntry(
+        domain=DOMAIN, data={CONF_HOST: "192.0.2.99"}, unique_id=INFO.serial
+    ).add_to_hass(hass)
+    result = await discover(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
 async def test_discovery_of_a_configured_address_checks_nothing(hass: HomeAssistant) -> None:
     MockConfigEntry(domain=DOMAIN, data={CONF_HOST: HOST}, unique_id=INFO.mac).add_to_hass(hass)
     check = AsyncMock(return_value=INFO)
-    with patch(VALIDATE, check):
-        result = await discover(hass)
+    with patch(READ_INFO, check):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_SSDP}, data=ssdp()
+        )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     check.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("error", "reason"),
-    [(NotReceiverError, "not_supported"), (CannotConnectError, "cannot_connect")],
-)
-async def test_discovery_aborts_on_what_isnt_a_receiver(
-    hass: HomeAssistant, error: type[Exception], reason: str
-) -> None:
+async def test_discovery_aborts_on_what_isnt_a_receiver(hass: HomeAssistant) -> None:
     # HEOS speakers announce the same device type as receivers.
-    with patch(VALIDATE, AsyncMock(side_effect=error)):
-        result = await discover(hass)
+    result = await discover(hass, info=NotReceiverError())
     assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == reason
+    assert result["reason"] == "not_supported"
+
+
+async def test_discovery_aborts_when_the_control_port_is_closed(hass: HomeAssistant) -> None:
+    result = await discover(hass, port=CannotConnectError())
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
 
 
 async def test_discovery_needs_the_receivers_device_info(hass: HomeAssistant) -> None:
     # Only the UPnP file answered: a HEOS speaker, not a receiver.
-    with patch(VALIDATE, AsyncMock(return_value=replace(INFO, zones=None))):
-        result = await discover(hass)
+    result = await discover(hass, info=replace(INFO, zones=None))
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "not_supported"
 
@@ -193,8 +224,7 @@ async def test_discovery_without_an_address_aborts(hass: HomeAssistant) -> None:
 
 
 async def test_discovery_without_unique_id_aborts(hass: HomeAssistant) -> None:
-    with patch(VALIDATE, AsyncMock(return_value=replace(INFO, mac=None, serial=None))):
-        result = await discover(hass)
+    result = await discover(hass, info=replace(INFO, mac=None, serial=None))
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "no_unique_id"
 
@@ -216,6 +246,15 @@ async def test_reconfigure_changes_the_address(hass: HomeAssistant) -> None:
         assert result["errors"] == {"base": "cannot_connect"}
         result = await hass.config_entries.flow.async_configure(flow_id, {CONF_HOST: HOST})
     assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_HOST] == HOST
+
+
+async def test_reconfigure_accepts_the_same_receiver_without_its_mac(hass: HomeAssistant) -> None:
+    # The entry is keyed by MAC; a fetch that found only the serial isn't a mismatch.
+    entry, flow_id = await reconfigure(hass)
+    with patch(VALIDATE, AsyncMock(return_value=replace(INFO, mac=None))):
+        result = await hass.config_entries.flow.async_configure(flow_id, {CONF_HOST: HOST})
     assert result["reason"] == "reconfigure_successful"
     assert entry.data[CONF_HOST] == HOST
 
