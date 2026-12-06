@@ -78,7 +78,9 @@ def logo(word: Image.Image, dark: bool, height: int) -> Image.Image:
     img = Image.new("RGBA", (left.width + 2 * gap + rule + right.width, height))
     img.alpha_composite(left, (0, (height - left.height) // 2))
     x = left.width + gap
-    ImageDraw.Draw(img).rectangle((x, height * 0.1, x + rule - 1, height * 0.9), fill=(*DIVIDER[dark], 255))
+    ImageDraw.Draw(img).rectangle(
+        (x, height * 0.1, x + rule - 1, height * 0.9), fill=(*DIVIDER[dark], 255)
+    )
     img.alpha_composite(right, (x + rule + gap, (height - right.height) // 2))
     return img
 
