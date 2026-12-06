@@ -496,6 +496,7 @@ class Receiver:
                 line,
                 setting.code,
                 timeout=timeout,
+                zone=setting.zone,
                 key=setting.map_key or None,
                 expect=encoded,
                 hold=False,
@@ -508,7 +509,7 @@ class Receiver:
             if setting.settle:
                 # Even after a timeout the receiver may still be switching.
                 self._hold_until = asyncio.get_running_loop().time() + setting.settle
-        trigger = REFRESH_ON.get(setting.code, ())
+        trigger = REFRESH_ON.get(setting.code, ()) if setting.zone is Zone.MAIN else ()
         if trigger != ():
             # Return once the receiver's new values are read, not before.
             self._refresh(trigger)

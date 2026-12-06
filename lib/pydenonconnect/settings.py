@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from .parser import Zone
 from .protocol import db_to_level, db_to_lfe, level_to_db, lfe_to_db
 from .state import State
 
@@ -102,13 +103,16 @@ class Setting:
     receiver ignores a change, for settings that apply only in states the
     library can't see. `timeout` replaces the client's command timeout for a
     slow setting, and `settle` holds every later command for that many seconds
-    after the echo, while the receiver is still busy with the change.
+    after the echo, while the receiver is still busy with the change. `zone`
+    is the zone the setting belongs to: Zone 2 and 3 lines use the main
+    zone's codes (docs/PROTOCOL.md section 3.13).
     """
 
     key: str
     code: str
     command: str
     map_key: str = ""
+    zone: Zone = Zone.MAIN
     gate: Callable[[State], str | None] | None = None
     unconfirmed: str | None = None
     timeout: float | None = None
@@ -116,8 +120,8 @@ class Setting:
 
     def raw(self, state: State) -> str | None:
         if self.map_key:
-            return state.get_map(self.code).get(self.map_key)
-        return state.get(self.code)
+            return state.get_map(self.code, self.zone).get(self.map_key)
+        return state.get(self.code, self.zone)
 
     def blocked(self, state: State) -> str | None:
         return self.gate(state) if self.gate else None
@@ -795,16 +799,113 @@ def trigger(number: str) -> SwitchSetting:
     return SwitchSetting(key=f"trigger_{number}", code="TR", map_key=number, command=f"TR{number} ")
 
 
+# Zone 2 and 3 settings, from docs/PROTOCOL.md sections 2, 3.12 and 3.13
+# (FY23 sheet, page 9). Each key starts with the zone: "zone2_bass".
+ZONE_STANDBY = {"OFF": "off", "2H": "2_hours", "4H": "4_hours", "8H": "8_hours"}
+ZONE_QUICK_SELECTS = {str(number): f"quick_select_{number}" for number in range(1, 6)}
+
+
+def zone_settings(zone: Zone) -> tuple[Setting, ...]:
+    """The settings of Zone 2 or 3, apart from its channel levels."""
+    prefix = "Z2" if zone is Zone.ZONE2 else "Z3"
+    return (
+        NumberSetting(
+            key=f"{zone}_bass",
+            code="PSBAS",
+            command=f"{prefix}PSBAS ",
+            zone=zone,
+            minimum=-10,
+            maximum=10,
+            unit="dB",
+            codec=digits(2, 50),
+        ),
+        NumberSetting(
+            key=f"{zone}_treble",
+            code="PSTRE",
+            command=f"{prefix}PSTRE ",
+            zone=zone,
+            minimum=-10,
+            maximum=10,
+            unit="dB",
+            codec=digits(2, 50),
+        ),
+        SwitchSetting(
+            key=f"{zone}_high_pass_filter", code="HPF", command=f"{prefix}HPF", zone=zone
+        ),
+        SelectSetting(
+            key=f"{zone}_channel_setting",
+            code="CS",
+            command=f"{prefix}CS",
+            zone=zone,
+            options={"ST": "stereo", "MONO": "mono"},
+        ),
+        SelectSetting(
+            key=f"{zone}_hdmi_audio",
+            code="HDA",
+            command=f"{prefix}HDA ",
+            zone=zone,
+            options={"THR": "through", "PCM": "pcm"},
+        ),
+        NumberSetting(
+            key=f"{zone}_sleep_timer",
+            code="SLP",
+            command=f"{prefix}SLP",
+            zone=zone,
+            minimum=0,
+            maximum=120,
+            unit="min",
+            codec=SLEEP,
+        ),
+        SelectSetting(
+            key=f"{zone}_auto_standby",
+            code="STBY",
+            command=f"{prefix}STBY",
+            zone=zone,
+            options=ZONE_STANDBY,
+        ),
+        SelectSetting(
+            key=f"{zone}_quick_select",
+            code="MSQUICK",
+            command=f"{prefix}QUICK",
+            zone=zone,
+            options=ZONE_QUICK_SELECTS,
+        ),
+    )
+
+
+ZONE_SETTINGS = (*zone_settings(Zone.ZONE2), *zone_settings(Zone.ZONE3))
+
+
+def zone_channel_level(zone: Zone, channel: str) -> NumberSetting:
+    """The level of a Zone 2 or 3 channel, "FL" or "FR": 38 to 62, 50 is 0 dB."""
+    prefix = "Z2" if zone is Zone.ZONE2 else "Z3"
+    return NumberSetting(
+        key=f"{zone}_channel_level_{channel.lower()}",
+        code="CV",
+        map_key=channel,
+        command=f"{prefix}CV{channel} ",
+        zone=zone,
+        minimum=-12,
+        maximum=12,
+        unit="dB",
+        codec=LEVEL,
+    )
+
+
 def setting_for_key(key: str) -> Setting | None:
     """Return the setting a key names, including channel trims and triggers.
 
     Lets a caller keep a setting the receiver once reported but doesn't now.
     """
+    for zone in (Zone.ZONE2, Zone.ZONE3):
+        level = f"{zone}_channel_level_"
+        if key.startswith(level) and key.removeprefix(level).upper() in ("FL", "FR"):
+            return zone_channel_level(zone, key.removeprefix(level).upper())
     if key.startswith("channel_level_"):
         return channel_level(key.removeprefix("channel_level_").upper())
     if key.startswith("trigger_") and key.removeprefix("trigger_").isdigit():
         return trigger(key.removeprefix("trigger_"))
-    return next((s for s in (*SWITCHES, *SELECTS, *NUMBERS) if s.key == key), None)
+    return next((s for s in (*SWITCHES, *SELECTS, *NUMBERS, *ZONE_SETTINGS) if s.key == key), None)
 
 
 def available_settings(state: State) -> list[Setting]:
@@ -813,8 +914,13 @@ def available_settings(state: State) -> list[Setting]:
     A receiver that doesn't report a setting doesn't have it.
     """
     settings: list[Setting] = [
-        setting for setting in (*SWITCHES, *SELECTS, *NUMBERS) if setting.raw(state) is not None
+        setting
+        for setting in (*SWITCHES, *SELECTS, *NUMBERS, *ZONE_SETTINGS)
+        if setting.raw(state) is not None
     ]
     settings += [channel_level(channel) for channel in state.get_map("CV")]
     settings += [trigger(number) for number in sorted(state.get_map("TR"))]
+    for zone in (Zone.ZONE2, Zone.ZONE3):
+        channels = state.get_map("CV", zone)
+        settings += [zone_channel_level(zone, ch) for ch in ("FL", "FR") if ch in channels]
     return settings

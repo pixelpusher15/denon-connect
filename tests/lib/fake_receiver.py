@@ -34,6 +34,16 @@ SOUND_MODES = {
     "MSDIRECT": ("Direct", "DIRECT"),
     "MSPURE DIRECT": ("Pure Direct", "PURE DIRECT"),
 }
+# Volume step commands: the line prefix of the zone's volume, and the step in dB.
+VOLUME_STEPS = {
+    "MVUP": ("MV", 0.5),
+    "MVDOWN": ("MV", -0.5),
+    "Z2UP": ("Z2", 0.5),
+    "Z2DOWN": ("Z2", -0.5),
+    "Z3UP": ("Z3", 0.5),
+    "Z3DOWN": ("Z3", -0.5),
+}
+
 GROUPS = {"MSMOVIE": "MOV", "MSMUSIC": "MUS", "MSGAME": "GAM"}
 
 
@@ -162,7 +172,7 @@ class FakeReceiver:
             return
         if line in self.ignored or self._already_set(line):
             return
-        echo = self._step_volume(line) if line in ("MVUP", "MVDOWN") else line
+        echo = self._step_volume(line) if line in VOLUME_STEPS else line
         lines = [echo]
         if line in GROUPS:
             # The X3700H reports only the group's mode, which here is the
@@ -218,10 +228,23 @@ class FakeReceiver:
         return f"MS{reported}"
 
     def _step_volume(self, line: str) -> str:
-        """Answer MVUP and MVDOWN the way the receiver does: with the new volume."""
-        current = next(iter(self.replies.get("MV?", ["MV50"])))
-        db = volume_to_db(parse(current).value) + (0.5 if line == "MVUP" else -0.5)
-        return f"MV{db_to_volume(db)}"
+        """Answer MVUP and MVDOWN the way the receiver does: with the new volume.
+
+        Zones answer Z2UP and Z2DOWN the same way, assumed until checked live.
+        """
+        prefix, step = VOLUME_STEPS[line]
+        zone = parse(f"{prefix}50").zone
+        current = next(
+            (
+                event.value
+                for event in map(
+                    parse, (*self.replies.get("MV?", []), *self.replies.get(f"{prefix}?", []))
+                )
+                if (event.zone, event.code) == (zone, "MV")
+            ),
+            "50",
+        )
+        return f"{prefix}{db_to_volume(volume_to_db(current) + step)}"
 
     def _remember(self, echo: str) -> None:
         """Make later queries return the new value."""

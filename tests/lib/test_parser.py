@@ -81,3 +81,8 @@ def test_library_has_no_home_assistant_imports() -> None:
     source = Path(__file__).resolve().parents[2] / "lib" / "pydenonconnect"
     for path in source.glob("*.py"):
         assert "homeassistant" not in path.read_text("utf8"), path.name
+
+
+@pytest.mark.parametrize("line", ["Z2UP", "Z2DOWN", "Z2SOURCE", "Z3UP", "Z2?", "Z2MVMAX 98"])
+def test_zone_command_forms_arent_sources(line: str) -> None:
+    assert parse(line).code is None

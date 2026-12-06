@@ -67,6 +67,14 @@ Some settings are ignored in certain states, such as Dynamic EQ on a preset with
 
 The main zone is the receiver device. Zones 2 and 3 are child devices (`ChildDeviceInfo`, Core 2026.9 or newer), not `via_device`, which is deprecated and removed in 2027.8. Zones are created only when the receiver reports them and the user enables them in the options flow. A deselected zone isn't created, and is removed from the registries.
 
+A zone's entities belong to its device. The player's entity ID follows the device name, so Zone 2 of a receiver named "Living Room" is `media_player.living_room_zone_2`, the pattern the community integration used. Its unique IDs start with the zone (`<id>_zone2_media_player`, `<id>_zone2_bass`); the main zone's are unchanged.
+
+| Zone entity | Tier |
+| --- | --- |
+| Media player | Enabled |
+| Bass, treble, sleep timer, quick select | Enabled, config |
+| Channel levels FL and FR, high pass filter, channel setting, HDMI audio, auto standby | Disabled, config |
+
 The options flow is for structural choices like this. It doesn't offer feature-group checkboxes, because disabled-by-default already does that job.
 
 ## Actions

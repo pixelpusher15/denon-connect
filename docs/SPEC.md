@@ -27,7 +27,7 @@ Aim for the Home Assistant integration quality scale at Gold, so the integration
 - **Translations:** `strings.json` and `translations/en.json` for every entity, option, error and service.
 - **Tests:** pytest with `pytest-homeassistant-custom-component`, a fake receiver (a local TCP server that replays recorded lines from the X3700H), more than 95% coverage, as the Silver `test-coverage` rule requires, with full coverage of the config flow. CI gates the total for the library and for the integration (lines and branches) at 95%, not each module.
 - **CI:** GitHub Actions running ruff, mypy (strict for the library), pytest, `hassfest` and the HACS validation action on every push.
-- **Packaging:** `hacs.json`, `manifest.json` with version, codeowners, `iot_class: local_push`, `integration_type: device`, issue tracker link. MIT license. A README with supported models, setup, entity list and troubleshooting. Brand images ship in `custom_components/denon_connect/brand/`, which Home Assistant 2026.3 and newer read directly. `hacs.json` should set the minimum Home Assistant version to 2026.9; today it says 2026.2.0 (see open questions).
+- **Packaging:** `hacs.json`, `manifest.json` with version, codeowners, `iot_class: local_push`, `integration_type: device`, issue tracker link. MIT license. A README with supported models, setup, entity list and troubleshooting. Brand images ship in `custom_components/denon_connect/brand/`, which Home Assistant 2026.3 and newer read directly. `hacs.json` sets the minimum Home Assistant version to 2026.9, the first with child devices.
 
 ## Architecture and repo layout
 
@@ -201,7 +201,11 @@ The build is done when every parity row passes on a test X3700H and no workaroun
    - Re-reading after a preset, input, sound mode or signal change made anywhere.
    - `send_command` (admin only, optional reply) and `resync` actions, and a diagnostic button to read everything again.
    - Now playing on the network input (`NET`) from HEOS: title, artist, album, art, position and duration, with play, pause, stop, next, previous, shuffle and repeat. Volume and mute stay on telnet. Bluetooth isn't included until checked.
-5. **Zones, discovery and polish:** zones 2/3, SSDP, options flow, translations, README.
+5. **Zones, discovery and polish:** zones 2/3, SSDP, options flow, translations, README. Built and tested against the fake receiver; not yet checked on the receiver.
+   - Zones 2 and 3 are turned on in the options flow (none by default), which offers only the zones the receiver reports (`DeviceZones`). Each zone is a child device of the receiver with a media player (power, volume, volume step with `Z2UP`/`Z2DOWN`, mute, input from the main zone's list) and its settings: bass, treble, channel levels FL and FR, high pass filter, channel setting, HDMI audio, sleep timer, auto standby and quick select. Turning a zone off removes its device and entities. Zone 3 shares the code but can't be tested on the X3700H, which has no Zone 3.
+   - SSDP discovery matches the `AiosDevice` root device from Denon and Marantz. HEOS speakers announce the same device type; they have no receiver device information, so their discovery aborts.
+   - A reconfigure flow changes the receiver's address, and refuses a different receiver at the new one.
+   - The parser no longer reads `Z2UP`, `Z2DOWN` or `Z2SOURCE` as an input.
 6. **Switch-over:** the test install moved to the new integration, old integrations removed, version 1.0.0 tagged.
 
 ## Open questions and handoff notes
@@ -219,7 +223,7 @@ The build is done when every parity row passes on a test X3700H and no workaroun
 - [x] HEOS check on the test unit, read-only, before milestone 4: the serial is in `player/get_players` and matches the UPnP serial; now-playing on a non-network input is the last network track, stale, with state `stop`; the album art URL loads from Home Assistant (`docs/protocol/HEOS.md`, live check). Not tested: whether the player ID survives a reboot, so resolve it by serial on every connection.
 - [ ] Graphic EQ and video setup values that only exist on the receiver's HTTPS web config (port 10443): in scope for 1.0, or later?
 - [x] Zones are child devices (`docs/ENTITIES.md`).
-- [ ] Minimum Home Assistant version: `hacs.json` says 2026.2.0, but child devices need 2026.9. Settle it before zones (milestone 5).
+- [x] Minimum Home Assistant version: 2026.9, the first with child devices (`ChildDeviceInfo`). `hacs.json` says so.
 - [ ] How to detect an Audyssey calibration per preset. Whether Dynamic EQ is accepted is confounded by MultEQ Off, Direct and per-input storage (see "Settings that only apply in some states").
 - [ ] Marantz support: claim it in the README only after someone tests a Marantz unit.
 - [ ] Source documents for the remaining model years (see `docs/protocol/README.md`). The catalog now covers Marantz FY16 to FY21, so Marantz support needs testing on a unit rather than more documents.

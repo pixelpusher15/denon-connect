@@ -10,6 +10,20 @@
         "data_description": {
           "host": "The receiver's IP address or host name."
         }
+      },
+      "confirm": {
+        "title": "Add {name}",
+        "description": "Add the receiver {name} at {host}? Its Network Control setting must be Always On."
+      },
+      "reconfigure": {
+        "title": "Change the receiver's address",
+        "description": "Enter the receiver's new address. It must be the same receiver.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "The receiver's IP address or host name."
+        }
       }
     },
     "error": {
@@ -18,7 +32,46 @@
     },
     "abort": {
       "already_configured": "This receiver is already set up.",
-      "no_unique_id": "The receiver reported neither a MAC address nor a serial number, so it can't be told apart from others."
+      "no_unique_id": "The receiver reported neither a MAC address nor a serial number, so it can't be told apart from others.",
+      "already_in_progress": "This receiver is already being set up.",
+      "cannot_connect": "Couldn't reach the receiver. Check that Network Control is set to Always On.",
+      "not_supported": "This device isn't an AV receiver this integration can control.",
+      "wrong_device": "A different receiver answers at that address. To add it, add it as a new receiver.",
+      "reconfigure_successful": "The receiver's address was changed."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Zones",
+        "description": "Choose the zones to control. Each zone gets its own device under the receiver.",
+        "data": {
+          "zones": "Zones"
+        },
+        "data_description": {
+          "zones": "Zones 2 and 3 play in other rooms. Leave them off if nothing is connected to them."
+        }
+      }
+    },
+    "abort": {
+      "no_zones": "This receiver has only the main zone."
+    }
+  },
+  "selector": {
+    "zones": {
+      "options": {
+        "2": "Zone 2",
+        "3": "Zone 3"
+      }
+    }
+  },
+  "device": {
+    "zone2": {
+      "name": "Zone 2"
+    },
+    "zone3": {
+      "name": "Zone 3"
     }
   },
   "entity": {
@@ -79,6 +132,15 @@
       },
       "subwoofer_4_level": {
         "name": "Subwoofer 4 level"
+      },
+      "zone_bass": {
+        "name": "Bass"
+      },
+      "zone_treble": {
+        "name": "Treble"
+      },
+      "zone_sleep_timer": {
+        "name": "Sleep timer"
       }
     },
     "select": {
@@ -354,6 +416,39 @@
           "game": "Game",
           "pure": "Pure"
         }
+      },
+      "zone_channel_setting": {
+        "name": "Channels",
+        "state": {
+          "stereo": "Stereo",
+          "mono": "Mono"
+        }
+      },
+      "zone_hdmi_audio": {
+        "name": "HDMI audio",
+        "state": {
+          "through": "Through",
+          "pcm": "PCM"
+        }
+      },
+      "zone_auto_standby": {
+        "name": "Auto standby",
+        "state": {
+          "off": "Off",
+          "2_hours": "2 hours",
+          "4_hours": "4 hours",
+          "8_hours": "8 hours"
+        }
+      },
+      "zone_quick_select": {
+        "name": "Quick select",
+        "state": {
+          "quick_select_1": "Quick select 1",
+          "quick_select_2": "Quick select 2",
+          "quick_select_3": "Quick select 3",
+          "quick_select_4": "Quick select 4",
+          "quick_select_5": "Quick select 5"
+        }
       }
     },
     "sensor": {
@@ -418,6 +513,9 @@
       },
       "trigger": {
         "name": "Trigger {number}"
+      },
+      "zone_high_pass_filter": {
+        "name": "High pass filter"
       }
     },
     "button": {

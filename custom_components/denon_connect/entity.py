@@ -1,4 +1,4 @@
-"""Base entity: one device per receiver, push updates, honest availability."""
+"""Base entity: one device per receiver and zone, push updates, honest availability."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import DenonConfigEntry, DenonRuntimeData
 from .const import CHANNEL_NAMES, DOMAIN, ENABLED_SETTINGS
+from .device import main_device_info, zone_device_info
 from .pydenonconnect import (
     Change,
     CommandTimeoutError,
@@ -32,9 +32,10 @@ SETTING_CODES = frozenset({s.code for s in (*SWITCHES, *SELECTS, *NUMBERS)} | {"
 
 
 class DenonEntity(Entity):
-    """An entity of the receiver's main zone.
+    """An entity of the receiver's main zone, or of Zone 2 or 3.
 
-    Unavailable only while the connection is down. Standby isn't a lost
+    A zone's entities belong to the zone's child device. Unavailable only
+    while the connection is down. Standby isn't a lost
     connection: the receiver answers nearly every query while off
     (docs/PROTOCOL.md section 6).
     """
@@ -43,22 +44,19 @@ class DenonEntity(Entity):
     _attr_should_poll = False
     # The codes whose changes this entity shows. Empty means every change.
     codes: frozenset[str] = frozenset()
+    # Main zone codes a zone's entity also shows, such as the input names.
+    shared_codes: frozenset[str] = frozenset()
 
-    def __init__(self, data: DenonRuntimeData, key: str) -> None:
+    def __init__(self, data: DenonRuntimeData, key: str, zone: Zone = Zone.MAIN) -> None:
+        """`key` is unique per receiver: a zone's keys start with the zone, "zone2_bass"."""
         self._receiver = data.receiver
-        info = data.info
+        self.zone = zone
         device_id = device_key(data)
         self._attr_unique_id = f"{device_id}_{key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
-            connections={(CONNECTION_NETWORK_MAC, info.mac)} if info.mac else set(),
-            manufacturer=info.manufacturer,
-            model=info.model,
-            name=info.friendly_name or f"{info.manufacturer} {info.model}",
-            serial_number=info.serial,
-            sw_version=info.firmware,
-            configuration_url=f"http://{data.host}",
-        )
+        if zone is Zone.MAIN:
+            self._attr_device_info = main_device_info(data.info, data.host, device_id)
+        else:
+            self._attr_device_info = zone_device_info(device_id, data.parent_device_id, zone)
 
     @property
     def available(self) -> bool:
@@ -71,7 +69,9 @@ class DenonEntity(Entity):
     @callback
     def _handle_changes(self, changes: list[Change]) -> None:
         if not self.codes or any(
-            change.zone is Zone.MAIN and change.code in self.codes for change in changes
+            (change.zone is self.zone and change.code in self.codes)
+            or change.code in self.shared_codes
+            for change in changes
         ):
             self.async_write_ha_state()
 
@@ -145,17 +145,23 @@ def settings_for_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> list[Set
     showing unknown, so dashboards and history survive (docs/ENTITIES.md rule 8).
     """
     data = entry.runtime_data
-    settings = available_settings(data.receiver.state)
+    settings = [s for s in available_settings(data.receiver.state) if _wanted(data, s)]
     known = {setting.key for setting in settings}
     prefix = f"{device_key(data)}_"
     for registered in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
         if registered.domain not in SETTING_DOMAINS or not registered.unique_id.startswith(prefix):
             continue
         key = registered.unique_id.removeprefix(prefix)
-        if key not in known and (setting := setting_for_key(key)) is not None:
+        setting = None if key in known else setting_for_key(key)
+        if setting is not None and _wanted(data, setting):
             settings.append(setting)
             known.add(key)
     return settings
+
+
+def _wanted(data: DenonRuntimeData, setting: Setting) -> bool:
+    """Main zone settings always; a zone's only while the user has it turned on."""
+    return setting.zone is Zone.MAIN or setting.zone in data.zones
 
 
 def setup_settings[S: Setting](
@@ -173,7 +179,9 @@ def setup_settings[S: Setting](
     def add(settings: list[Setting]) -> None:
         if data.unloading:
             return
-        new = [s for s in settings if isinstance(s, kind) and s.key not in added]
+        new = [
+            s for s in settings if isinstance(s, kind) and s.key not in added and _wanted(data, s)
+        ]
         if new:
             added.update(setting.key for setting in new)
             async_add_entities(make(data, setting) for setting in new)
@@ -198,13 +206,17 @@ class DenonSettingEntity(DenonEntity):
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, data: DenonRuntimeData, setting: Setting) -> None:
-        super().__init__(data, setting.key)
+        super().__init__(data, setting.key, setting.zone)
         self.setting = setting
         self.codes = frozenset(
             {setting.code, "SSQSNZMA"} if setting.key == "quick_select" else {setting.code}
         )
         self._attr_entity_registry_enabled_default = setting.key in ENABLED_SETTINGS
-        if setting.key.startswith(CHANNEL_KEY):
+        # A zone's settings are named as on the main zone, under the zone's device.
+        key = setting.key.removeprefix(f"{setting.zone}_")
+        if setting.zone is not Zone.MAIN and not key.startswith(CHANNEL_KEY):
+            self._attr_translation_key = f"zone_{key}"
+        elif key.startswith(CHANNEL_KEY):
             self._attr_translation_key = "channel_level"
             channel = setting.map_key
             self._attr_translation_placeholders = {"channel": CHANNEL_NAMES.get(channel, channel)}

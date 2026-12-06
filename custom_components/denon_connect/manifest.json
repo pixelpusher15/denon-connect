@@ -9,5 +9,19 @@
   "issue_tracker": "https://github.com/pixelpusher15/denon-connect/issues",
   "loggers": ["custom_components.denon_connect.pydenonconnect"],
   "requirements": [],
+  "ssdp": [
+    {
+      "deviceType": "urn:schemas-denon-com:device:AiosDevice:1",
+      "manufacturer": "Denon"
+    },
+    {
+      "deviceType": "urn:schemas-denon-com:device:AiosDevice:1",
+      "manufacturer": "DENON"
+    },
+    {
+      "deviceType": "urn:schemas-denon-com:device:AiosDevice:1",
+      "manufacturer": "Marantz"
+    }
+  ],
   "version": "0.1.0"
 }

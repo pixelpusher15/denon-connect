@@ -9,10 +9,12 @@ from homeassistant.const import CONF_HOST, EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONNECT_TIMEOUT, DEVICE_INFO_TIMEOUT, DOMAIN
-from .pydenonconnect import DeviceInfo, DeviceInfoError, Receiver, fetch_device_info
+from .device import enabled_zones, main_device_info, zone_identifier
+from .pydenonconnect import DeviceInfo, DeviceInfoError, Receiver, Zone, fetch_device_info
 from .pydenonconnect.heos import HeosClient
 from .services import async_setup_services
 
@@ -40,6 +42,10 @@ class DenonRuntimeData:
     # config flow set from the MAC address (else the serial). Never taken from
     # a fresh fetch, so a partly failed fetch can't change entity IDs.
     device_id: str
+    # The receiver's device in the registry, which zone devices hang from.
+    parent_device_id: str = ""
+    # Zones 2 and 3, when the user turned them on in the options.
+    zones: tuple[Zone, ...] = ()
     # Set while unloading, so late receiver events add no entities.
     unloading: bool = False
 
@@ -91,18 +97,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> boo
         await heos.close()
         await receiver.close()
 
+    device_id = entry.unique_id or info.unique_id or host
+    # Zone devices are children of the receiver's device, which must exist first.
+    registry = dr.async_get(hass)
+    parent = registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **main_device_info(info, host, device_id)
+    )
+    zones = enabled_zones(dict(entry.options), info.zones)
+    _remove_other_zones(registry, parent.id, device_id, zones)
     entry.runtime_data = DenonRuntimeData(
         receiver=receiver,
         heos=heos,
         info=info,
         host=host,
-        device_id=entry.unique_id or info.unique_id or host,
+        device_id=device_id,
+        parent_device_id=parent.id,
+        zones=zones,
     )
 
     async def close_on_stop(_event: Event) -> None:
         await close()
 
     # Home Assistant doesn't unload entries when it stops.
+    entry.async_on_unload(entry.add_update_listener(_options_changed))
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, close_on_stop))
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -123,6 +140,21 @@ async def async_unload_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> bo
     else:
         data.unloading = False
     return unloaded
+
+
+async def _options_changed(hass: HomeAssistant, entry: DenonConfigEntry) -> None:
+    """Zones turned on or off: set up again, which adds or removes their devices."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+def _remove_other_zones(
+    registry: dr.DeviceRegistry, parent_id: str, device_id: str, zones: tuple[Zone, ...]
+) -> None:
+    """Remove the devices of zones the user turned off, with their entities."""
+    keep = {zone_identifier(device_id, zone) for zone in zones}
+    for child in dr.async_entries_for_parent_device(registry, parent_id):
+        if not child.identifiers & keep:
+            registry.async_remove_device(child.id)
 
 
 def _other_device(unique_id: str | None, info: DeviceInfo) -> bool:
