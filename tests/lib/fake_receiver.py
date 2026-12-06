@@ -164,7 +164,12 @@ class FakeReceiver:
             return
         echo = self._step_volume(line) if line in ("MVUP", "MVDOWN") else line
         lines = [echo]
-        if line.startswith("MS") and not line.startswith("MSQUICK"):
+        if line in GROUPS:
+            # The X3700H reports only the group's mode, which here is the
+            # current one, and the new group unasked (docs/PROTOCOL.md 3.4).
+            echo = self._select_mode(line)
+            lines = [echo, *self.replies["SSSMG ?"]]
+        elif line.startswith("MS") and not line.startswith("MSQUICK"):
             # FY23 rule F: a sound mode change reports the old mode first.
             old = self.replies.get("MS?", [])[:1]
             echo = self._select_mode(line)

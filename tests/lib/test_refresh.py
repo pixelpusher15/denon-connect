@@ -266,6 +266,97 @@ async def test_commands_after_power_on_wait_for_the_re_read(
     assert asyncio.get_running_loop().time() - before < 0.15
 
 
+async def test_a_power_on_cut_short_doesnt_spoil_the_next(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Turned off again before the late PWON: the next power-on's early PWON
+    # mustn't be taken for the late one.
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 0.05)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.3)
+    standby.change("ZMON")
+    await asyncio.sleep(0.4)
+    standby.change("ZMOFF")
+    standby.change("PWSTANDBY")
+    await asyncio.sleep(0.05)
+    assert off._power_hold_until == 0.0
+    standby.change("PWON")  # Early, before the ZMON echo.
+    standby.change("ZMON")
+    await asyncio.sleep(0.05)
+    mute = asyncio.create_task(off.set_mute(True))
+    await asyncio.sleep(0.5)
+    assert "MUON" not in standby.received
+    standby.change("PWON")
+    async with asyncio.timeout(1):
+        assert await mute is True
+
+
+async def test_commands_wait_for_a_re_read_that_starts_after_pwon(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
+    assert await off.set_power(True) is True
+    await asyncio.sleep(0.2)
+    standby.change("PWON")
+    # Nothing to wait for yet: the first command goes at once.
+    async with asyncio.timeout(1):
+        assert await off.set_mute(True) is True
+    # The start-up report's input line comes after PWON.
+    standby.lag = 0.2
+    standby.change("SISAT/CBL")
+    await asyncio.sleep(0.02)
+    async with asyncio.timeout(3):
+        assert await off.set_mute(False) is False
+    unmute = standby.received.index("MUOFF")
+    last = max(i for i, line in enumerate(standby.received[:unmute]) if line.endswith("?"))
+    assert standby.received_at[last] > standby.received_at[standby.received.index("MUON")]
+    assert standby.received_at[unmute] - standby.received_at[last] >= 0.15
+
+
+async def test_closing_during_a_re_read_fails_the_setter_cleanly(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.lag = 1.0
+    change = asyncio.create_task(client.set_speaker_preset(2))
+    async with asyncio.timeout(3):
+        while "SPPR 2" not in fake.received:  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+    await asyncio.sleep(0.2)
+    await client.close()
+    with pytest.raises(ConnectionError):
+        await change
+
+
+async def test_with_no_re_read_after_power_on_commands_stop_looking(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_REREAD_WINDOW", 0.2)
+    assert await off.set_power(True) is True
+    await asyncio.sleep(0.2)
+    standby.change("PWON")
+    await asyncio.sleep(0.3)
+    assert await off.set_mute(True) is True
+    assert off._reread_after_power_on is False
+
+
+async def test_a_setter_cancelled_during_a_re_read_stays_cancelled(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    fake.lag = 1.0
+    change = asyncio.create_task(client.set_speaker_preset(2))
+    async with asyncio.timeout(3):
+        while "SPPR 2" not in fake.received:  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+    await asyncio.sleep(0.2)
+    change.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await change
+    assert client._refresh_task is not None and not client._refresh_task.cancelled()
+
+
 async def test_without_pwon_commands_wait_out_the_limit(
     off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -460,7 +551,10 @@ async def test_next_and_previous_mode(music: Receiver, spotify: FakeReceiver) ->
 
 
 async def test_selecting_a_group_reads_it_back(music: Receiver, spotify: FakeReceiver) -> None:
+    # The fake keeps the mode, as when the new group remembers the same one:
+    # only the unasked SSSMG line shows the change.
     assert await music.set_sound_mode_group("MOV") == "MOV"
+    assert music.sound_mode() == "Dolby Audio - Dolby Surround"
     assert "MSMOVIE" in spotify.received
     sent = len(spotify.received)
     assert await music.set_sound_mode_group("MOV") == "MOV"
@@ -471,6 +565,7 @@ async def test_a_group_that_doesnt_change_raises(
     music: Receiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setitem(fake_receiver.GROUPS, "MSGAME", "MUS")
+    monkeypatch.setattr("pydenonconnect.client.SOUND_MODE_TIMEOUT", 0.3)
     with pytest.raises(CommandTimeoutError):
         await music.set_sound_mode_group("GAM")
 

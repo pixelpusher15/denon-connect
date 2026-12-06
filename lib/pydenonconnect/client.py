@@ -8,7 +8,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .connection import Connection, _consume
+from .connection import Connection, NotConnectedError, _consume
 from .parser import LIST_CODES, Event, Zone, parse
 from .protocol import PORT, db_to_volume, volume_to_db
 from .settings import (
@@ -143,6 +143,11 @@ POWER_ON_TIMEOUT = 20.0
 # It can also report PWON at once, before the ZMON echo. A PWON this soon
 # after leaving standby is that one, not the end of start-up.
 POWER_ON_EARLY = 2.0
+# The unasked start-up report ends about 1 s after the late PWON, and a
+# re-read it triggers starts REFRESH_DELAY later (docs/PROTOCOL.md section
+# 6). Until a re-read has run, or this long after the hold, commands wait
+# for any re-read in progress.
+POWER_ON_REREAD_WINDOW = 5.0
 # When another zone already had it on, there's no PWON to wait for: hold
 # this long instead. Not measured.
 POWER_ON_SETTLE = 8.0
@@ -226,8 +231,10 @@ class Receiver:
         self._power_started = 0.0
         # When the receiver last reported leaving standby.
         self._left_standby = float("-inf")
-        # Commands then also wait for the re-read its start-up report starts.
+        # Commands then also wait for the re-read its start-up report starts,
         self._reread_after_power_on = False
+        # looking for one until this long after the hold ended.
+        self._power_ready_at = 0.0
         # Wakes _settled when a hold ends early.
         self._hold_ended = asyncio.Event()
         self._lines = 0
@@ -303,9 +310,18 @@ class Receiver:
             self._remove_waiter(answered)
 
     async def wait_refreshed(self) -> None:
-        """Wait until every re-read the receiver's changes started has finished."""
-        while self._refresh_task is not None and not self._refresh_task.done():
-            await asyncio.shield(self._refresh_task)
+        """Wait until every re-read the receiver's changes started has finished.
+
+        Raises NotConnectedError if the client closes meanwhile.
+        """
+        while (task := self._refresh_task) is not None and not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                current = asyncio.current_task()
+                if not task.cancelled() or (current is not None and current.cancelling()):
+                    raise
+                raise NotConnectedError("closed while re-reading") from None
 
     def _refresh(self, queries: tuple[str, ...] | None) -> None:
         """Re-read `queries` soon, or everything if None. Repeated calls combine."""
@@ -516,8 +532,12 @@ class Receiver:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._hold_ended.wait(), delay)
         if reread and self._reread_after_power_on:
-            await self.wait_refreshed()
-            self._reread_after_power_on = False
+            task = self._refresh_task
+            if task is not None and not task.done():
+                await self.wait_refreshed()
+                self._reread_after_power_on = False
+            elif asyncio.get_running_loop().time() >= self._power_ready_at + POWER_ON_REREAD_WINDOW:
+                self._reread_after_power_on = False
 
     async def set_speaker_preset(self, preset: int) -> int:
         """Switch speaker preset and return once every value is read again.
@@ -568,7 +588,15 @@ class Receiver:
         if self.state.get("SSSMG") == group:
             return group
         command = GROUP_COMMANDS[group]
-        await self._change_mode(command, ("SSSMG ?",))
+        # Confirmed by the group report: the group's remembered mode may be
+        # the mode already selected, and then MS doesn't change.
+        await self._change_mode(
+            command,
+            ("SSSMG ?",),
+            confirm=lambda event: (
+                (event.code, event.zone, event.value) == ("SSSMG", Zone.MAIN, group)
+            ),
+        )
         if self.state.get("SSSMG") != group:
             raise CommandTimeoutError(command, SOUND_MODE_TIMEOUT)
         return group
@@ -582,15 +610,20 @@ class Receiver:
         return self.sound_mode()
 
     async def _change_mode(
-        self, command: str, extra: tuple[str, ...] = (), expect: str | None = None
+        self,
+        command: str,
+        extra: tuple[str, ...] = (),
+        expect: str | None = None,
+        confirm: Callable[[Event], bool] | None = None,
     ) -> None:
         """Send a sound mode command, wait for the new mode, then for the new mode list.
 
         The receiver may report the old mode first and then the new one (FY23
-        rule F), so the first MS line confirms only if its value changed. The
-        mode list follows slowly, a line every second or more (docs/PROTOCOL.md
-        section 6), so this waits for a whole list that selects `expect`, or
-        for any whole list when `expect` is None, up to SOUND_MODE_TIMEOUT.
+        rule F), so the first MS line confirms only if its value changed;
+        `confirm` replaces that test. The mode list follows slowly, a line
+        every second or more (docs/PROTOCOL.md section 6), so this waits for
+        a whole list that selects `expect`, or for any whole list when
+        `expect` is None, up to SOUND_MODE_TIMEOUT.
         """
         old = self.state.get("MS")
         seen = 0
@@ -603,7 +636,7 @@ class Receiver:
             return event.value != old or seen > 1
 
         await self._settled()
-        waiter = self._add_waiter(new_mode, armed=False)
+        waiter = self._add_waiter(confirm or new_mode, armed=False)
         try:
             await self._written(command)
             waiter.armed = True
@@ -638,7 +671,7 @@ class Receiver:
         event = parse(line)
         before = self.state.get(event.code, event.zone) if event.code else None
         changes = self.state.apply(event)
-        if (event.code, event.value) == ("PW", "ON") or event.code == "ZM":
+        if event.code in ("PW", "ZM"):
             self._track_power_on(event, before)
         for waiter in list(self._waiters):
             if waiter.armed and waiter.matches(event):
@@ -656,14 +689,20 @@ class Receiver:
     def _track_power_on(self, event: Event, before: str | None) -> None:
         """Hold commands while the main zone starts up, here or anywhere else."""
         now = asyncio.get_running_loop().time()
+        if (event.code, event.value) == ("PW", "STANDBY") or (
+            (event.code, event.zone, event.value) == ("ZM", Zone.MAIN, "OFF")
+        ):
+            # Turned off before it finished starting up: nothing to wait for.
+            if self._awaiting_power or self._power_hold_until > now:
+                self._end_power_hold(now)
+            self._reread_after_power_on = False
+            return
         if event.code == "PW":
+            if before == "STANDBY":
+                self._left_standby = now
             if self._awaiting_power and now - self._power_started >= POWER_ON_EARLY:
                 # Reported unasked once it has started up.
-                self._awaiting_power = False
-                self._power_hold_until = 0.0
-                self._hold_ended.set()
-            elif before == "STANDBY":
-                self._left_standby = now
+                self._end_power_hold(now)
             return
         if (event.zone, before, event.value) != (Zone.MAIN, "OFF", "ON"):
             return
@@ -674,9 +713,16 @@ class Receiver:
             self._reread_after_power_on = True
             self._power_started = self._left_standby if recent else now
             self._power_hold_until = self._power_started + POWER_ON_TIMEOUT
+            self._power_ready_at = self._power_hold_until
         else:
             # Another zone had it on: there's no PWON to wait for.
             self._power_hold_until = now + POWER_ON_SETTLE
+
+    def _end_power_hold(self, now: float) -> None:
+        self._awaiting_power = False
+        self._power_hold_until = 0.0
+        self._power_ready_at = now
+        self._hold_ended.set()
 
     def _check_refresh(self, event: Event, changed: bool, before: str | None) -> None:
         """Start a re-read when the receiver reports a change that moves other values.
