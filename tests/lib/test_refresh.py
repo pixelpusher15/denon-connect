@@ -129,6 +129,25 @@ async def test_a_command_waits_for_a_re_read_only_so_long(
     await client.wait_refreshed()
 
 
+async def test_a_long_running_re_read_still_holds_a_new_command(
+    client: Receiver, fake: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live, 2026-12-06: a re-read that started at power-on was held until the
+    # receiver had started, then extended by the input change that followed.
+    # The cap counts from each command's own wait, not from that start.
+    monkeypatch.setattr("pydenonconnect.client.REREAD_WAIT", 0.4)
+    fake.lag = 0.6
+    start = len(fake.received)
+    await change_input(client, fake, "GAME")
+    await asyncio.sleep(0.45)  # longer than the cap since the re-read started
+    assert await client.set_mute(True) is True
+    first_query = fake.received.index("SSSMG ?", start)
+    mute = fake.received.index("MUON")
+    assert fake.received_at[mute] - fake.received_at[first_query] >= 0.6 - 0.05
+    fake.lag = 0.0
+    await client.wait_refreshed()
+
+
 async def test_a_mode_step_compares_with_the_new_input_s_mode(
     music: Receiver, spotify: FakeReceiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:
