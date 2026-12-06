@@ -355,19 +355,29 @@ class DenonZonePlayer(DenonEntity, MediaPlayerEntity):
     async def async_turn_off(self) -> None:
         await self._command(self._receiver.set_power(False, self.zone))
 
+    def _require_on(self) -> None:
+        """Zone 2 ignores volume, mute and input while it's off (live check)."""
+        if self._receiver.state.power(self.zone) is False:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="zone_off")
+
     async def async_volume_up(self) -> None:
+        self._require_on()
         await self._command(self._receiver.set_value(f"{self._prefix}UP", "MV", self.zone))
 
     async def async_volume_down(self) -> None:
+        self._require_on()
         await self._command(self._receiver.set_value(f"{self._prefix}DOWN", "MV", self.zone))
 
     async def async_set_volume_level(self, volume: float) -> None:
+        self._require_on()
         await self._command(self._receiver.set_volume_db(level_to_volume_db(volume), self.zone))
 
     async def async_mute_volume(self, mute: bool) -> None:
+        self._require_on()
         await self._command(self._receiver.set_mute(mute, self.zone))
 
     async def async_select_source(self, source: str) -> None:
+        self._require_on()
         code = self._sources().get(source)
         if code is None:
             raise ServiceValidationError(

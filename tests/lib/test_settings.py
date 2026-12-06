@@ -39,6 +39,7 @@ from pydenonconnect.settings import (
     SPEAKER_VIRTUALIZER_MODE,
     TONE_CONTROL_OFF,
     VIDEO_MODE_BYPASS,
+    ZONE_OFF,
     channel_level,
     digits,
     setting_for_key,
@@ -59,7 +60,7 @@ def state_of(*lines: str) -> State:
 
 async def test_found_from_what_the_receiver_reports(client: Receiver) -> None:
     found = settings(client)
-    assert len(found) == 83
+    assert len(found) == 82
     # One trim per reported channel, including Subwoofer 2 (docs/PARITY.md section 7).
     assert "channel_level_sw2" in found
     assert "trigger_1" in found
@@ -353,7 +354,6 @@ async def test_zone2_settings_found_and_read(client: Receiver) -> None:
         "zone2_treble": 0,
         "zone2_high_pass_filter": False,
         "zone2_channel_setting": "stereo",
-        "zone2_hdmi_audio": "through",
         "zone2_sleep_timer": 0,
         "zone2_auto_standby": "off",
         "zone2_quick_select": None,
@@ -407,14 +407,14 @@ def test_only_front_channels_have_zone_levels() -> None:
 
 async def test_zone2_setters_confirm_on_their_zone(client: Receiver, fake: FakeReceiver) -> None:
     found = settings(client)
+    # Zone 2 takes its settings only while on.
+    assert await client.set_power(True, Zone.ZONE2) is True
     assert await client.set_setting(found["zone2_bass"], 5) == "55"  # type: ignore[arg-type]
     assert fake.received[-1] == "Z2PSBAS 55"
     assert client.state.get("PSBAS", Zone.ZONE2) == "55"
     assert await client.set_setting(found["zone2_channel_level_fl"], -2) == "48"  # type: ignore[arg-type]
     assert fake.received[-1] == "Z2CVFL 48"
     assert client.state.get_map("CV", Zone.ZONE2)["FL"] == "48"
-    assert await client.set_setting(found["zone2_hdmi_audio"], "pcm") == "PCM"  # type: ignore[arg-type]
-    assert fake.received[-1] == "Z2HDA PCM"
     assert await client.set_setting(found["zone2_high_pass_filter"], True) == "ON"  # type: ignore[arg-type]
     assert fake.received[-1] == "Z2HPFON"
     assert await client.set_setting(found["zone2_quick_select"], "quick_select_2") == "2"  # type: ignore[arg-type]
@@ -424,9 +424,35 @@ async def test_zone2_setters_confirm_on_their_zone(client: Receiver, fake: FakeR
 async def test_a_main_zone_echo_doesnt_confirm_a_zone_setter(
     client: Receiver, fake: FakeReceiver
 ) -> None:
+    await client.set_power(True, Zone.ZONE2)
     fake.ignored.add("Z2PSBAS 55")
     task = asyncio.create_task(client.set_setting(settings(client)["zone2_bass"], 5))  # type: ignore[arg-type]
     await asyncio.sleep(0.05)
     fake.push("PSBAS 55")
     with pytest.raises(CommandTimeoutError):
         await task
+
+
+async def test_zone_settings_wait_for_the_zone_to_be_on(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    # Live, 2026-12-06: Z2PSBAS 52 with Zone 2 off got no echo.
+    found = settings(client)
+    assert client.state.power(Zone.ZONE2) is False
+    tries: dict[str, bool | float | str] = {
+        "zone2_bass": 1,
+        "zone2_channel_level_fl": 1,
+        "zone2_quick_select": "quick_select_1",
+    }
+    for key, value in tries.items():
+        with pytest.raises(SettingBlockedError) as error:
+            await client.set_setting(found[key], value)  # type: ignore[arg-type]
+        assert error.value.reason == ZONE_OFF
+    sent = [line for line in fake.received if not line.endswith("?")]
+    assert not any(line.startswith("Z2") for line in sent)
+
+
+def test_zone_hdmi_audio_isnt_offered() -> None:
+    # Live, 2026-12-06: Z2HDA PCM was ignored with Zone 2 on; the reason isn't known.
+    state = state_of("Z2HDA THR", "Z2ON")
+    assert not any(s.key == "zone2_hdmi_audio" for s in available_settings(state))

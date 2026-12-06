@@ -162,6 +162,31 @@ async def test_a_partial_fetch_keeps_the_zone(
     assert zone_entities(hass, zone_entry) != []
 
 
+async def test_a_zone_that_is_off_refuses_changes(
+    hass: HomeAssistant, zone_entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    await call(hass, SERVICE_TURN_OFF)
+    sent = len(fake.received)
+    for service, data in (
+        (SERVICE_VOLUME_UP, {}),
+        (SERVICE_VOLUME_SET, {ATTR_MEDIA_VOLUME_LEVEL: 0.2}),
+        (SERVICE_VOLUME_MUTE, {ATTR_MEDIA_VOLUME_MUTED: True}),
+        (SERVICE_SELECT_SOURCE, {ATTR_INPUT_SOURCE: "Main zone source"}),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await call(hass, service, **data)
+        assert error.value.translation_key == "zone_off"
+    bass = next(e for e in zone_entities(hass, zone_entry) if e.unique_id.endswith("zone2_bass"))
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            NUMBER,
+            SERVICE_SET_VALUE,
+            {ATTR_ENTITY_ID: bass.entity_id, ATTR_VALUE: 3},
+            blocking=True,
+        )
+    assert len(fake.received) == sent
+
+
 async def test_zone_unknown_source(hass: HomeAssistant, zone_entry: MockConfigEntry) -> None:
     with pytest.raises(ServiceValidationError):
         await call(hass, SERVICE_SELECT_SOURCE, **{ATTR_INPUT_SOURCE: "Nowhere"})
@@ -194,7 +219,6 @@ async def test_zone_settings(
         "zone2_treble",
         "zone2_high_pass_filter",
         "zone2_channel_setting",
-        "zone2_hdmi_audio",
         "zone2_sleep_timer",
         "zone2_auto_standby",
         "zone2_quick_select",

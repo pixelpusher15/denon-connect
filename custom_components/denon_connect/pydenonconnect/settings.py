@@ -24,6 +24,8 @@ from .state import State
 # The integration translates these; docs/PROTOCOL.md section 7 cites each.
 DYNAMIC_EQ_ON = "dynamic_eq_on"
 TONE_CONTROL_OFF = "tone_control_off"
+# Zone 2 ignores its settings, volume and mute while it's off (live check).
+ZONE_OFF = "zone_off"
 NOT_DOLBY_SURROUND = "not_dolby_surround"
 NOT_DTS_X = "not_dts_x"
 DIRECT_MODE = "direct_mode"
@@ -824,15 +826,30 @@ def trigger(number: str) -> SwitchSetting:
 ZONE_STANDBY = {"OFF": "off", "2H": "2_hours", "4H": "4_hours", "8H": "8_hours"}
 
 
+def zone_on(zone: Zone) -> Callable[[State], str | None]:
+    """A zone's settings apply only while the zone is on."""
+
+    def gate(state: State) -> str | None:
+        return ZONE_OFF if state.power(zone) is False else None
+
+    return gate
+
+
 def zone_settings(zone: Zone) -> tuple[Setting, ...]:
-    """The settings of Zone 2 or 3, apart from its channel levels."""
+    """The settings of Zone 2 or 3, apart from its channel levels.
+
+    HDMI audio (Z2HDA THR/PCM) is reported but left out: the X3700H ignored
+    Z2HDA PCM with Zone 2 on (docs/PROTOCOL.md section 6, Zone 2 check).
+    """
     prefix = "Z2" if zone is Zone.ZONE2 else "Z3"
+    on = zone_on(zone)
     return (
         NumberSetting(
             key=f"{zone}_bass",
             code="PSBAS",
             command=f"{prefix}PSBAS ",
             zone=zone,
+            gate=on,
             minimum=-10,
             maximum=10,
             unit="dB",
@@ -843,33 +860,29 @@ def zone_settings(zone: Zone) -> tuple[Setting, ...]:
             code="PSTRE",
             command=f"{prefix}PSTRE ",
             zone=zone,
+            gate=on,
             minimum=-10,
             maximum=10,
             unit="dB",
             codec=digits(2, 50),
         ),
         SwitchSetting(
-            key=f"{zone}_high_pass_filter", code="HPF", command=f"{prefix}HPF", zone=zone
+            key=f"{zone}_high_pass_filter", code="HPF", command=f"{prefix}HPF", zone=zone, gate=on
         ),
         SelectSetting(
             key=f"{zone}_channel_setting",
             code="CS",
             command=f"{prefix}CS",
             zone=zone,
+            gate=on,
             options={"ST": "stereo", "MONO": "mono"},
-        ),
-        SelectSetting(
-            key=f"{zone}_hdmi_audio",
-            code="HDA",
-            command=f"{prefix}HDA ",
-            zone=zone,
-            options={"THR": "through", "PCM": "pcm"},
         ),
         NumberSetting(
             key=f"{zone}_sleep_timer",
             code="SLP",
             command=f"{prefix}SLP",
             zone=zone,
+            gate=on,
             minimum=0,
             maximum=120,
             unit="min",
@@ -880,10 +893,11 @@ def zone_settings(zone: Zone) -> tuple[Setting, ...]:
             code="STBY",
             command=f"{prefix}STBY",
             zone=zone,
+            gate=on,
             options=ZONE_STANDBY,
         ),
         ZoneQuickSelectSetting(
-            key=f"{zone}_quick_select", code="MSQUICK", command=f"{prefix}QUICK", zone=zone
+            key=f"{zone}_quick_select", code="MSQUICK", command=f"{prefix}QUICK", zone=zone, gate=on
         ),
     )
 
@@ -900,6 +914,7 @@ def zone_channel_level(zone: Zone, channel: str) -> NumberSetting:
         map_key=channel,
         command=f"{prefix}CV{channel} ",
         zone=zone,
+        gate=zone_on(zone),
         minimum=-12,
         maximum=12,
         unit="dB",

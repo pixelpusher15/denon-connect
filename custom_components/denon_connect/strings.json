@@ -424,13 +424,6 @@
           "mono": "Mono"
         }
       },
-      "zone_hdmi_audio": {
-        "name": "HDMI audio",
-        "state": {
-          "through": "Through",
-          "pcm": "PCM"
-        }
-      },
       "zone_auto_standby": {
         "name": "Auto standby",
         "state": {
@@ -665,6 +658,9 @@
     },
     "wrong_device": {
       "message": "A different receiver answers at {host}. Set this entry up again for it."
+    },
+    "zone_off": {
+      "message": "This zone takes changes only while it's on. Turn it on first."
     }
   },
   "services": {

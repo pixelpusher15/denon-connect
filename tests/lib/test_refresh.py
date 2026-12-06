@@ -10,7 +10,7 @@ import pytest
 import fake_receiver
 import pydenonconnect.client as client_module
 from fake_receiver import FakeReceiver
-from pydenonconnect import CommandTimeoutError, Receiver, SoundModeError, parse
+from pydenonconnect import CommandTimeoutError, Receiver, SoundModeError, Zone, parse
 from pydenonconnect.client import _answers
 from pydenonconnect.settings import NUMBERS, SPEAKER_PRESET, available_settings
 from pydenonconnect.sound_modes import SOUND_MODE_COMMANDS, command_for
@@ -218,6 +218,32 @@ async def test_commands_wait_for_pwon_after_power_on(
     standby.change("PWON")
     async with asyncio.timeout(1):
         assert await mute is True
+
+
+async def test_zone2_power_on_from_standby_holds_too(
+    off: Receiver, standby: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live, 2026-12-06: Z2ON from standby brought an early PWON, then a late
+    # one 9.3 s and 11.6 s after it; Z2TV and Z2DVD around it were ignored or late.
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_TIMEOUT", 5.0)
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_EARLY", 0.1)
+    assert await off.set_power(True, Zone.ZONE2) is True
+    mute = asyncio.create_task(off.set_mute(True, Zone.ZONE2))
+    await asyncio.sleep(0.3)
+    assert "Z2MUON" not in standby.received
+    standby.change("PWON")
+    async with asyncio.timeout(1):
+        assert await mute is True
+
+
+async def test_zone2_power_on_with_the_main_zone_on_doesnt_hold(
+    client: Receiver, fake: FakeReceiver, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("pydenonconnect.client.POWER_ON_SETTLE", 5.0)
+    assert client.state.power() is True
+    assert await client.set_power(True, Zone.ZONE2) is True
+    async with asyncio.timeout(1):
+        assert await client.set_mute(True, Zone.ZONE2) is True
 
 
 async def test_an_early_pwon_doesnt_end_the_hold(

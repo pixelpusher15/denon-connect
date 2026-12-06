@@ -38,10 +38,11 @@ SOUND_MODES = {
 VOLUME_STEPS = {
     "MVUP": ("MV", 0.5),
     "MVDOWN": ("MV", -0.5),
-    "Z2UP": ("Z2", 0.5),
-    "Z2DOWN": ("Z2", -0.5),
-    "Z3UP": ("Z3", 0.5),
-    "Z3DOWN": ("Z3", -0.5),
+    # Zone 2 steps 1 dB (live check, 2026-12-06); Zone 3 is assumed the same.
+    "Z2UP": ("Z2", 1.0),
+    "Z2DOWN": ("Z2", -1.0),
+    "Z3UP": ("Z3", 1.0),
+    "Z3DOWN": ("Z3", -1.0),
 }
 
 GROUPS = {"MSMOVIE": "MOV", "MSMUSIC": "MUS", "MSGAME": "GAM"}
@@ -230,7 +231,7 @@ class FakeReceiver:
     def _step_volume(self, line: str) -> str:
         """Answer MVUP and MVDOWN the way the receiver does: with the new volume.
 
-        Zones answer Z2UP and Z2DOWN the same way, assumed until checked live.
+        Zone 2 answers Z2UP and Z2DOWN the same way.
         """
         prefix, step = VOLUME_STEPS[line]
         zone = parse(f"{prefix}50").zone

@@ -73,7 +73,7 @@ A zone's entities belong to its device. The player's entity ID follows the devic
 | --- | --- |
 | Media player | Enabled |
 | Bass, treble, sleep timer, quick select | Enabled, config |
-| Channel levels FL and FR, high pass filter, channel setting, HDMI audio, auto standby | Disabled, config |
+| Channel levels FL and FR, high pass filter, channel setting, auto standby | Disabled, config |
 
 The options flow is for structural choices like this. It doesn't offer feature-group checkboxes, because disabled-by-default already does that job.
 
