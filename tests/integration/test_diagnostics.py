@@ -21,6 +21,7 @@ async def test_diagnostics_redact_identity(hass: HomeAssistant, entry: MockConfi
     assert result["device"]["model"] == "AVR-X3700H"
     assert "DynamicEq" in result["device"]["capabilities"]
     assert result["connected"] is True
+    assert set(result["heos"]) == {"available", "pid", "now_playing"}
     assert result["state"]["zones"]["main"]["MV"] == "26"
     assert result["device"]["friendly_name"] == "**REDACTED**"
     # Names the owner chose, and lines that could hold anything.

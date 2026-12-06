@@ -8,11 +8,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
 from .const import CONNECT_TIMEOUT, DEVICE_INFO_TIMEOUT, DOMAIN
 from .pydenonconnect import DeviceInfo, DeviceInfoError, Receiver, fetch_device_info
+from .pydenonconnect.heos import HeosClient
+from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [
+    Platform.BUTTON,
     Platform.MEDIA_PLAYER,
     Platform.NUMBER,
     Platform.SELECT,
@@ -26,6 +31,9 @@ class DenonRuntimeData:
     """What a config entry holds while loaded."""
 
     receiver: Receiver
+    # Now playing and transport on network sources. Optional: when the HEOS
+    # CLI can't be reached, everything else still works.
+    heos: HeosClient
     info: DeviceInfo
     host: str
     # The prefix of every unique ID: the config entry's unique ID, which the
@@ -37,6 +45,14 @@ class DenonRuntimeData:
 
 
 type DenonConfigEntry = ConfigEntry[DenonRuntimeData]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions, which work on any loaded receiver."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> bool:
@@ -68,22 +84,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> boo
             translation_placeholders={"host": host},
         ) from error
 
+    heos = HeosClient(host, serial=info.serial)
+    heos.start()
+
+    async def close() -> None:
+        await heos.close()
+        await receiver.close()
+
     entry.runtime_data = DenonRuntimeData(
         receiver=receiver,
+        heos=heos,
         info=info,
         host=host,
         device_id=entry.unique_id or info.unique_id or host,
     )
 
     async def close_on_stop(_event: Event) -> None:
-        await receiver.close()
+        await close()
 
     # Home Assistant doesn't unload entries when it stops.
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, close_on_stop))
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
-        await receiver.close()
+        await close()
         raise
     return True
 
@@ -94,6 +118,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: DenonConfigEntry) -> bo
     data.unloading = True
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        await data.heos.close()
         await data.receiver.close()
     else:
         data.unloading = False

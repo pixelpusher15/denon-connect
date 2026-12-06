@@ -43,7 +43,7 @@ ignore = ["ASYNC109"]
 "tools/**" = ["E501", "ASYNC210"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["pydenonconnect", "fake_receiver", "custom_components", "conftest"]
+known-first-party = ["pydenonconnect", "fake_receiver", "fake_heos", "custom_components", "conftest"]
 
 [tool.coverage.run]
 # The integration's copy of the library is measured by the library job.

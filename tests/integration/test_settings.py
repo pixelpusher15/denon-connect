@@ -45,13 +45,16 @@ async def test_everyday_settings_enabled_and_categorized(
 ) -> None:
     entries = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
     settings = [e for e in entries if e.domain in (SWITCH, SELECT, NUMBER)]
-    assert len(settings) == 69
+    # 73 receiver settings and the sound mode group.
+    assert len(settings) == 74
     assert all(e.entity_category is EntityCategory.CONFIG for e in settings)
     enabled = {
         e.unique_id.removeprefix(f"{INFO.unique_id}_") for e in settings if not e.disabled_by
     }
-    assert enabled == ENABLED_SETTINGS
-    assert len(enabled) <= 25  # docs/ENTITIES.md T1 budget
+    # Subwoofers 3 and 4 exist only on FY23 models.
+    absent = {"subwoofer_3_level", "subwoofer_4_level"}
+    assert enabled == (ENABLED_SETTINGS - absent) | {"sound_mode_group"}
+    assert len(enabled) <= 26  # docs/ENTITIES.md T1 budget
 
 
 async def test_values_from_recording(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -283,3 +286,38 @@ async def test_turn_off_switch_already_off_sends_nothing(
     sent = len(fake.received)
     await call(hass, SWITCH, "turn_off", f"switch.{PREFIX}_cinema_eq")
     assert len(fake.received) == sent
+
+
+async def test_speaker_preset_switch_reads_everything_again(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    entity_id = f"select.{PREFIX}_speaker_preset"
+    assert hass.states.get(entity_id).state == "preset_1"
+    before = fake.received.count("SSLEV ?")
+    await call(hass, SELECT, SERVICE_SELECT_OPTION, entity_id, **{ATTR_OPTION: "preset_2"})
+    assert "SPPR 2" in fake.received
+    assert fake.received.count("SSLEV ?") == before + 1
+    assert hass.states.get(entity_id).state == "preset_2"
+
+
+async def test_center_level_keeps_half_steps(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    entity_id = f"number.{PREFIX}_center_level"
+    assert float(hass.states.get(entity_id).state) == 7.0  # PSCLV 57
+    await call(hass, NUMBER, SERVICE_SET_VALUE, entity_id, **{ATTR_VALUE: 7.5})
+    assert fake.received[-1] == "PSCLV 575"
+    assert float(hass.states.get(f"number.{PREFIX}_subwoofer_2_level").state) == 5.5
+
+
+async def test_sound_mode_group(
+    hass: HomeAssistant, entry: MockConfigEntry, fake: FakeReceiver
+) -> None:
+    entity_id = f"select.{PREFIX}_sound_mode_group"
+    state = hass.states.get(entity_id)
+    assert state.state == "movie"
+    assert state.attributes[ATTR_OPTIONS] == ["movie", "music", "game", "pure"]
+    await call(hass, SELECT, SERVICE_SELECT_OPTION, entity_id, **{ATTR_OPTION: "music"})
+    assert "MSMUSIC" in fake.received
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "music"

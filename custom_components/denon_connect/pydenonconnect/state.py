@@ -14,6 +14,11 @@ from .parser import Event, Kind, Zone, op_entry
 from .protocol import volume_to_db
 
 UNKNOWN_LINES_KEPT = 200
+# Sound mode lists, numbered from 01. While the receiver is busy it sends
+# them slowly, sometimes only their tail, and can switch to a newer version
+# part way through (docs/PROTOCOL.md section 6). Each is kept whole: an
+# entry list replaces the stored one at END only if it ran 01, 02, 03 ...
+ORDERED_LISTS = frozenset({"OPSML", "OPSMLALL"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +47,10 @@ class State:
         self._scalars: dict[tuple[Zone, str], str] = {}
         self._maps: dict[tuple[Zone, str], dict[str, str]] = {}
         self._seen: dict[tuple[Zone, str], set[str]] = {}
+        # Ordered lists being received: their entries and last index, or
+        # None once out of order. Then whether each one's last END was whole.
+        self._building: dict[tuple[Zone, str], tuple[dict[str, str], int] | None] = {}
+        self._whole: dict[tuple[Zone, str], bool] = {}
         self.unknown_lines: deque[str] = deque(maxlen=UNKNOWN_LINES_KEPT)
 
     def apply(self, event: Event) -> list[Change]:
@@ -55,6 +64,8 @@ class State:
                 return []
             self._scalars[slot] = event.value
             return [Change(event.zone, event.code)]
+        if event.code in ORDERED_LISTS:
+            return self._apply_ordered(slot, event)
         values = self._maps.setdefault(slot, {})
         if event.end:
             return self._end_list(slot, values)
@@ -75,9 +86,42 @@ class State:
             del values[key]
         return [Change(slot[0], slot[1], key) for key in gone]
 
+    def _apply_ordered(self, slot: tuple[Zone, str], event: Event) -> list[Change]:
+        """Collect a sound mode list and replace the stored one when it ends whole."""
+        if event.end:
+            building = self._building.pop(slot, None)
+            self._whole[slot] = bool(building)
+            return self._replace(slot, building[0]) if building else []
+        try:
+            index = op_entry(event.value, event.code == "OPSMLALL")[1]
+        except (ValueError, IndexError):
+            index = None  # Malformed: kept, and sound_modes() skips it.
+        building = self._building.get(slot)
+        if index == 1:
+            self._building[slot] = ({event.key: event.value}, 1)
+        elif building is not None and index in (None, building[1] + 1):
+            entries, last = building
+            entries[event.key] = event.value
+            self._building[slot] = (entries, last if index is None else index)
+        else:
+            self._building[slot] = None
+        return []
+
+    def _replace(self, slot: tuple[Zone, str], values: dict[str, str]) -> list[Change]:
+        old = self._maps.get(slot, {})
+        self._maps[slot] = values
+        keys = [key for key in values if old.get(key) != values[key]]
+        keys += [key for key in old if key not in values]
+        return [Change(slot[0], slot[1], key) for key in keys]
+
+    def list_whole(self, code: str, zone: Zone = Zone.MAIN) -> bool:
+        """Whether the last END of an ordered list closed a whole list."""
+        return self._whole.get((zone, code), True)
+
     def reset_partial_lists(self) -> None:
         """Forget lists in progress, for example after the connection drops."""
         self._seen.clear()
+        self._building.clear()
 
     def get(self, code: str, zone: Zone = Zone.MAIN) -> str | None:
         """Return a scalar value, or None if the receiver hasn't reported it."""
@@ -117,7 +161,12 @@ class State:
         return self.get("SI", zone)
 
     def sound_modes(self, grouped: bool = False) -> list[SoundMode]:
-        """Return the modes the receiver offers now: OPSML, or OPSMLALL if grouped."""
+        """Return the modes the receiver offers now: OPSML, or OPSMLALL if grouped.
+
+        Names can repeat: with no signal (in standby, say) the receiver lists
+        placeholder slots, such as "Stereo" three times (docs/PROTOCOL.md
+        section 6).
+        """
         values = self.get_map("OPSMLALL" if grouped else "OPSML")
         modes = []
         for value in values.values():

@@ -19,9 +19,11 @@ from .pydenonconnect import (
     CommandTimeoutError,
     Setting,
     SettingBlockedError,
+    SoundModeError,
     Zone,
     available_settings,
 )
+from .pydenonconnect.heos import HeosError, HeosNotConnectedError
 from .pydenonconnect.settings import NUMBERS, SELECTS, SWITCHES, setting_for_key
 
 CHANNEL_KEY = "channel_level_"
@@ -90,6 +92,22 @@ class DenonEntity(Entity):
                 translation_key=error.reason,
                 translation_placeholders={"command": error.command or ""},
             ) from error
+        except SoundModeError as error:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key=error.reason,
+                translation_placeholders={"sound_mode": error.name},
+            ) from error
+        except HeosNotConnectedError as error:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="heos_not_available"
+            ) from error
+        except HeosError as error:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="heos_refused",
+                translation_placeholders={"detail": str(error)},
+            ) from error
         except (ValueError, TypeError) as error:
             # Off the setting's steps, or an option that changed meanwhile.
             raise ServiceValidationError(
@@ -106,6 +124,11 @@ class DenonEntity(Entity):
         except ConnectionError as error:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="not_connected"
+            ) from error
+        except TimeoutError as error:
+            # Only the HEOS client raises a plain timeout.
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="heos_no_reply"
             ) from error
 
 

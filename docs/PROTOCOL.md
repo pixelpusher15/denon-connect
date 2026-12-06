@@ -149,8 +149,8 @@ Columns: **Set** = command(s); **Query** = request form exactly as specced; **Ev
 | Function | Set | Query | Event/response | Values | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Sound mode | `MS<mode>` | `MS?` | `MS<reported mode>` | see list below | \[S23 6/15\] |
-| Genre | `MSMOVIE`, `MSMUSIC`, `MSGAME`, `MSPURE DIRECT` (plain `PURE` fails) | `SSSMG ?` | `SSSMG MOV\|MUS\|GAM\|PUR` |  | \[LIVE-A\]; \[CUS profile\] \[UNDOC SSSMG\] |
-| Previous/next mode | `MSLEFT`, `MSRIGHT` | — | new `MS…` |  | \[S23 6/15\] |
+| Genre | `MSMOVIE`, `MSMUSIC`, `MSGAME`, `MSPURE DIRECT` (plain `PURE` fails) | `SSSMG ?` | `SSSMG MOV\|MUS\|GAM\|PUR`, reported unasked on every group change \[LIVE-A 2026-12-05\] |  | \[LIVE-A\]; \[CUS profile\] \[UNDOC SSSMG\] |
+| Previous/next mode | `MSLEFT`, `MSRIGHT` | — | new `MS…` |  | \[S23 6/15\]. They cross groups: `MSRIGHT` from Virtual, the last Game mode, went to Pure / Direct, and `MSLEFT` from there went to Movie / Virtual \[LIVE-A 2026-12-05\] |
 | Selectable modes, current context | — | `OPSML ?` | `OPSML<digits><Display name>` lines, trailing digit `1` = selected; `OPSML END`. Includes context modes such as Auto |  | \[UNDOC\] \[LIVE-A\]; format \[CUS parser.py\] |
 | All modes, all genres | — | `OPSMLALL ?` | `OPSMLALL <GEN><2-digit group><flag><Display name>` e.g. `OPSMLALL MOV071Virtual`; `OPSMLALL END`. **Pushed unsolicited when context changes**; OPSML is never pushed |  | \[UNDOC\] \[LIVE-A\]; \[CUS device.py\] |
 | Other `OP*` info | — | `OPINF…` |  |  | \[UNDOC\] No local source documents it. Probed: `OPINFASP` and `OPINFINS` arrive unprompted (section 6) \[CAP\] |
@@ -160,7 +160,7 @@ Columns: **Set** = command(s); **Query** = request form exactly as specced; **Ev
 | Quick select names | — | `SSQSNZMA ?` | `SSQSNZMAQS<n> <name>` … `END` |  | \[UNDOC\] \[CUS profile\]. Live names "Quick Select 1–4" \[LIVE-D\] |
 | Smart select (Marantz) | `MSSMARTn[ MEMORY]` | `MSSMART ?` |  |  | \[LIB const.py\] |
 
-**MS reported vs. accepted tokens (X3700H, 2-ch PCM input):**
+**MS reported vs. accepted tokens (X3700H, 2-ch PCM input):** on 2026-12-05, with Spotify on `NET` at 44.1 kHz, Stereo, Dolby Surround, DTS Neural:X, Multi Ch Stereo and Virtual were selected again in both the Movie and the Game group, Mono Movie in Movie and Video Game in Game \[LIVE-A\].
 
 | Display (OPSML) | Command that works | Reported via MS | Source |
 | --- | --- | --- | --- |
@@ -168,11 +168,14 @@ Columns: **Set** = command(s); **Query** = request form exactly as specced; **Ev
 | Dolby Audio - Dolby Surround | `MSDOLBY DIGITAL` | `DOLBY AUDIO-DSUR` | \[LIVE-A\]. `MSDOLBY AUDIO-DSUR` (custom's override) and `MSDOLBY SURROUND` are **not accepted** \[LIVE-A\] |
 | DTS Neural:X | `MSDTS SURROUND` | `NEURAL:X` \[LIVE-D\] | \[LIVE-A\]. `MSNEURAL:X` **not accepted** \[LIVE-A\] although listed X for FY23 models \[S23 6/15\] |
 | Multi Ch Stereo | `MSMCH STEREO` | `MCH STEREO` | \[LIVE-A\] |
-| Mono Movie | `MSMONO MOVIE` |  | \[LIVE-A\] |
-| Virtual | `MSVIRTUAL` |  | \[LIVE-A\] (spec shows VIRTUAL only for A1H) |
-| Rock Arena / Jazz Club / Matrix / Video Game | `MSROCK ARENA`, `MSJAZZ CLUB`, `MSMATRIX`, `MSVIDEO GAME` |  | \[S23 6/15\]; not live-verified |
-| Direct / Pure Direct | `MSDIRECT`, `MSPURE DIRECT` | `DIRECT`, `PURE DIRECT` (also `DSD DIRECT`…) | \[S23 6/15\]; PURE DIRECT author-verified \[CUS profile\] |
+| Mono Movie | `MSMONO MOVIE` | `MONO MOVIE` | \[LIVE-A\] |
+| Virtual | `MSVIRTUAL` | `VIRTUAL` | \[LIVE-A\] (spec shows VIRTUAL only for A1H) |
+| Video Game | `MSVIDEO GAME` | `VIDEO GAME` | \[LIVE-A 2026-12-05\] |
+| Rock Arena / Jazz Club / Matrix | `MSROCK ARENA`, `MSJAZZ CLUB`, `MSMATRIX` | `ROCK ARENA`, `JAZZ CLUB`, `MATRIX` | \[S23 6/15\]; selected in the Music group \[LIVE-A 2026-12-05\] |
+| Direct / Pure Direct | `MSDIRECT`, `MSPURE DIRECT` | `DIRECT`, `PURE DIRECT` (also `DSD DIRECT`…) | \[S23 6/15\]; `MSPURE DIRECT` selects Pure Direct and the Pure group from the Music group \[LIVE-A 2026-12-05\]; `MSDIRECT` not live-verified, though `MSRIGHT` from Virtual in Game reached `DIRECT` |
 | Auto | `MSAUTO` |  | \[S23 6/15\]; appears only in OPSML context lists |
+
+`lib/pydenonconnect/sound_modes.py` maps each display name to its command, and offers only these names: the six verified on 2-ch PCM above, and the input-independent names whose command Denon's FY21 sheet lists for the X3700H (Rock Arena, Jazz Club, Matrix, Video Game, Direct, Pure Direct, Auto). The upmixers and native decoders named after a Dolby, DTS or multichannel input ("Dolby Atmos/DSur", "Multi In + Neural:X", "DTS:X MSTR") aren't listed until a test shows which command selects them; `MSLEFT` and `MSRIGHT` reach them. A mode change is confirmed by the first `MS` line that differs from the old mode, or by the second `MS` line (rule F). On the X3700H only the new mode was reported, 1.1 to 1.8 s after the command \[LIVE-A 2026-12-05\]. Then `OPSML ?` is re-read, and the setter waits up to 5 s more for a whole list that selects the requested mode: the list arrives slowly after a change (section 6). A group change (`MSMOVIE` and the rest) is confirmed by the `SSSMG` line the receiver reports unasked, not by `MS`: the new group's remembered mode can be the mode already selected, and then `MS` doesn't change. `SSSMG ?` is read back as well.
 
 Live OPSMLALL list on 2-ch PCM: Stereo, Dolby Audio - Dolby Surround, DTS Neural:X, Multi Ch Stereo, Mono Movie, Virtual, Rock Arena, Jazz Club, Matrix, Video Game, Direct, Pure Direct. OPSML (Movie group): first six \[LIVE-D\]. The list is signal-dependent.
 
@@ -349,7 +352,7 @@ This is `RESYNC_QUERIES` in `lib/pydenonconnect/client.py`, sent in this order:
 
 Not sent, each never answered in the captures \[CAP\]: `PSDEH ?`, `PSBSC ?` and `PSIMAXSWO ?` (not on the X3700H \[S21\]), `PSRSZ ?` (section 6) and `SSHOSALS ?` (`SSHOS ?` covers the group). The library sends the whole list, then waits up to 15 s for the reply to the last query (`MNMEN?`); sync is complete when it arrives. The receiver answers in order, but a busy one lags seconds behind.
 
-Planned re-reads on triggers, milestone 4 work (only `set_speaker_preset()` resyncs today): `SPPR` change → full sync, because every calibration value changes \[LIVE-A\]; `SI` change → steps 4–8, because lip sync, Audio Restorer, picture mode, Center Spread and the sound mode group are stored per input \[CAP\]; `MS` change → steps 4–5 and `OPSML ?` \[CUS profile refresh\]; `OPSMLALL … END` push → `OPSML ?` \[LIVE-A; CUS device.py\]; `SSINFAI*` change → `OPSMLALL ?`, `OPSML ?`. Expect silence for queries not applicable in the current state (e.g. `PSDIL ?`, `MNZST ?` with space, `SSHOSALS ?`) \[CAP, CUS profile docs\].
+Re-reads on changes (`REFRESH_ON` in `client.py`): `SPPR` change → full sync, because every calibration value changes \[LIVE-A\]; `SI` change → steps 4–8, because lip sync, Audio Restorer, picture mode, Center Spread and the sound mode group are stored per input \[CAP\]; `MS` change → steps 4–5 and `OPSML ?` \[CUS profile refresh\]; an `OPSMLALL` list that differs from the last one, at its `END` → `OPSML ?` \[LIVE-A; CUS device.py\]; `SSINFAI*` change → `OPSMLALL ?`, `OPSML ?`. A change triggers a re-read only after the first sync and only when a value the library already had changes; the receiver re-sends lists every few seconds while playing (section 6). Re-reads start 1 s after the change, because the receiver answers slowly while switching, and changes that arrive together are read once. Setters for a speaker preset and a sound mode return once their re-read is done. After the main zone turns on (`ZMOFF` to `ZMON`, from this library or anywhere else), every command and query is held, because the receiver ignores them while it starts up (section 6). From standby the hold lasts until the receiver reports `PWON` unasked, or 20 s at most, counted from when it left standby. A `PWON` within 2 s of leaving standby doesn't count: the receiver sometimes sends one at once, before the `ZMON` echo. After a power-on from standby, commands (not the re-read's own queries) then also wait for any re-read in progress, such as the one the input reported at start-up triggers, because the receiver confirms commands slowly while it answers one. They keep doing so until one such re-read has run, or for 5 s after the hold, since the input line can come after `PWON`. Standby or the main zone turning off ends the hold and this wait. When another zone already had it on there is no `PWON` to wait for, so the hold is 8 s, which hasn't been measured. Expect silence for queries not applicable in the current state (e.g. `PSDIL ?`, `MNZST ?` with space, `SSHOSALS ?`) \[CAP, CUS profile docs\].
 
 ---
 
@@ -359,7 +362,7 @@ Planned re-reads on triggers, milestone 4 work (only `set_speaker_preset()` resy
 - `Z2`/`Z3` payload is overloaded: `ON|OFF` = power, digits = volume, `MU…` = mute, a known source code = source, other subcommands (`SLP`, `STBY`, `CS`, `CV`, `HPF`, `PS`, `QUICK`, `HDA`) must be matched explicitly. Custom treats anything else as source (bug, \[LIVE-D\] `SLPOFF`); lib tests `TELNET_SOURCES` membership first \[LIB api.py\].
 - `MV` lines whose parameter begins `MAX` are the ceiling, not the volume \[LIB api.py\].
 - `MS` lines `QUICK…`/`SMART…` are not sound modes \[LIB soundmode.py, CUS parser.py\].
-- Lists (`CV`, `SSLEV`, `SSSDE`, `SSCFR`, `SSFUN`, `SSSOD`, `SSQSNZMA`, `OPSML`, `OPSMLALL`) end with an `END` token. The custom integration accumulates and swaps on END \[CUS parser.py\]. `pydenonconnect` updates each entry in place as it arrives and, at END, drops keys the list didn't include this time (`state.py`).
+- Lists (`CV`, `SSLEV`, `SSSDE`, `SSCFR`, `SSFUN`, `SSSOD`, `SSQSNZMA`, `OPSML`, `OPSMLALL`) end with an `END` token. The custom integration accumulates and swaps on END \[CUS parser.py\]. `pydenonconnect` updates each entry in place as it arrives and, at END, drops keys the list didn't include this time (`state.py`). The sound mode lists (`OPSML`, `OPSMLALL`) are the exception: their entries are numbered from 01, and a busy receiver can send only a list's tail or switch to a newer list part way through (section 6). Each is collected and replaces the stored list at END only if its entries ran 01, 02, 03 and so on; otherwise it is dropped and, once synced, asked for once more.
 - `SYSDA`/`SYSMI` values are space padded; trim \[CUS profile\].
 - Some query forms need a space before `?` (`PSxxx ?`, `VSxxx ?`, `DIM ?`, `MSQUICK ?`, `SSxxx ?`, `PSMULTEQ: ?`, `PSCINEMA EQ. ?`) and some must not have one (`PW?`, `ZM?`, `MV?`, `MU?`, `SI?`, `SV?`, `SD?`, `MS?`, `ECO?`, `SLP?`, `STBY?`, `TR?`, `PV?`, `CV?`, `Z2?`, `Z2MU?`, `MNMEN?`, `MNZST?`, `PSFRONT?`) \[S23 tables\].
 - Events for other zones arrive on the same socket; the lib tags DIM, HD, NS\*, MN, PW, RM, SY, TF, TM, TP, TR, UG as all-zone \[LIB const.py `ALL_ZONE_TELNET_EVENTS`\].
@@ -445,10 +448,42 @@ Most settings in `lib/pydenonconnect/settings.py` were changed and restored on t
 - **Ignored with no signal in both modes:** Dynamic EQ, LFC, reference level, Dynamic Volume (MultEQ was Off), MultEQ itself, loudness management, headphone EQ, dynamic compression, front speaker A/B, IMAX mode, output resolution, containment amount, LFE level, dialog control, effect level, delay time, noise reduction and the picture levels. Each probably needs a signal, mode or hardware state the test didn't have; none is confirmed.
 - **MultEQ on Media Player went from Audyssey to Off during the sweep, cause unknown.** It read Audyssey in Direct and Off shortly after switching to Stereo. Graphic EQ was turned on and off in between, but the owner's manual says graphic EQ can be set only while MultEQ is Off, so its acceptance means MultEQ was already Off by then. Afterwards the receiver ignored every `PSMULTEQ:` value on Media Player and NET, over telnet and over HTTP (`formiPhoneAppDirect.xml`), with no manual condition (Direct, headphones, DTS:X above 48 kHz) in effect. Retry with a signal playing.
 - **All Zone Stereo:** the echo of `MNZST ON` arrives after 2.2 to 3.5 s, followed by a second burst of zone lines. A command sent in that burst can stop the receiver sending anything, on every telnet connection, for minutes. It still accepts connections and some commands, and standby flushes the held output. Waiting 3 s after the echo avoided it in two full cycles.
-- **Busy receiver:** for about 5 s after power on and while the sound mode changes, replies are slow and some queries get no answer at all.
+- **Busy receiver:** for about 5 s after power on and while the sound mode changes, replies are slow and some queries get no answer at all. The 2026-12-05 test measured this more closely (below).
 - **Speaker and volume setup:** `SSLFL 120`, `SSSWM L+M`, `SSVCTZMAMLV 040` and `SSVCTZMADIS ABS` are each echoed, and restoring works. `SSVCTZMALIM 70` is echoed as `70`, so the volume limit takes a master volume step; the reported `76` is a step too, not one of the documented options.
 - **Volume unmutes:** any volume command unmutes the receiver, even one for the current volume. While muted, `MUOFF` arrived right after the `MV575` echo \[LIVE-A\] (2026-12-01). So the library never sends an unchanged volume.
 - **Not tested:** speaker sizes, distances and crossovers, which Audyssey calibration sets; the 12 V trigger, which may power connected equipment; quick select recall, which changes input and volume.
+
+### Milestone 4 test (2026-12-05)
+
+The library itself drove the receiver from standby: power on, `NET`, HEOS play (Spotify, 2-ch PCM 44.1 kHz), every mapped sound mode in each group, next and previous, a preset switch and back, center level up and back, and HEOS pause, play, repeat and shuffle. Every value was restored afterwards \[LIVE-A\]. The raw log is in `local/captures/20261205-live-m4/` (gitignored).
+
+- **Power on:** after `ZMON` from standby (echoed in 0.5 s), `MUON` sent 0.5 s later was ignored, and `SINET` sent 3 s later wasn't echoed until 10.5 s after it was sent, long after the library had timed out. Queries sent 1.5 s after the echo went unanswered until about 7 s after it, and a query 12 s after power on was answered at once. The fix was to hold every command and query for 8 s after the main zone turns on, which the re-test below showed is too short. One power-on came up on `SAT/CBL` instead of the last input, with video output active, which looks like HDMI-CEC from the TV or a source; not confirmed.
+- **Sound mode lists while busy:** after an input, signal or mode change, `OPSML` lines arrived as slowly as one every 2 to 4 s. Some lists arrived as only their tail (`OPSML 060Jazz Club` to `END`), and one switched version part way through: `030Multi Ch Stereo`, `040Rock Arena` and `050Rock Arena` came from different lists. An `END` from such a tail can also arrive in place of the answer to an `OPSML ?` sent just before it. `state.py` therefore keeps these lists whole (section 5).
+- **Mode list in standby:** `OPSML ?` lists placeholder slots: `010Stereo`, `020Stereo`, `031Stereo`, `040Multi Ch Stereo`, `050Mono Movie`, `060Virtual`, with slot 3 selected while `MS?` reports `DOLBY ATMOS`. The library lists each name once.
+- **Timing:** a mode change was echoed in 1.1 to 1.8 s, and its new list was complete 4 to 7 s after the command. A group change was confirmed in 5 to 8 s and a preset switch, with its full re-read, in 9.4 s. `PSCLV` read `445` (−5.5 dB) on preset 2 and `57` on preset 1.
+- **Group memory:** `NET` started in Music with Neural:X; after Movie modes were tried on it, `MSMUSIC` brought back Neural:X. Media Player had reported Movie with Dolby Surround at power on, but after the test it reported Pure with Direct, although no sound mode command was sent while it was selected. Restored by hand with `MSMOVIE` and `MSDOLBY DIGITAL`. Cause unknown.
+- **HEOS:** `player/set_play_state` is followed by `event/player_state_changed`, but `player/set_play_mode` gets only its reply, with no `repeat_mode_changed` or `shuffle_mode_changed` event. HEOS play from standby switched the receiver to `NET` by itself.
+
+### Milestone 4 re-test (2026-12-05)
+
+The same run with the fixes, starting from standby on Media Player with Dolby Surround \[LIVE-A\]. The raw log is `live2.log` in the same folder.
+
+- **Power on:** the 8 s hold is not enough. `ZMON` was echoed 0.5 s after it was sent; `MV20`, sent when the hold ended 8 s later, got no echo. A burst of unasked status lines followed from 8.2 s to 10 s after the echo, with `PWON` 9.3 s after it, and `MUON` sent 10 s after the echo was confirmed in 1.95 s. In the first test `PWON` came 13.5 s after the echo, and `SINET`, sent before it, was echoed 10.5 s late, just before `PWON`: the receiver seems to accept commands once it has reported `PWON`. Neither run had sent `PW?`, so `PWON` came unasked. The library now holds until `PWON` (section 4). This power-on again came up reporting `SAT/CBL` with Stereo in Music.
+- **Sound modes:** all 20 mode selections across Music, Movie and Game returned with the mode they asked for, in 5.5 to 7 s each, including Rock Arena, Jazz Club and Matrix in Music. `MSRIGHT` from Virtual in Game went to Direct and `MSLEFT` came back to Virtual. After `MSMUSIC`, `NET` was back on Neural:X without a mode command.
+- **HEOS:** repeat and shuffle read the new values as soon as `set_play_mode` returned.
+- **Mode list in standby:** listed six names, each once.
+- **Restore:** Media Player came back with Movie and Dolby Surround, so the Pure Direct change from the first test didn't recur.
+
+### Power-on check (2026-12-05)
+
+A third power-on from standby, with the hold that waits for `PWON` \[LIVE-A\]. The raw log is `poweron.log` in the same folder.
+
+- **Two `PWON` lines:** this time the receiver sent `PWON` 0.1 s after `ZMON` was sent, before the `ZMON` echo (0.5 s), and a second `PWON` 9.1 s after the echo, inside the unasked status burst. In the two earlier runs only the late one came. Because `PW` was already `ON` when `ZM` turned on, the library took it for another zone's power-on and held for the fixed 8 s, and `MV20` sent then was ignored again.
+- **After the late `PWON`:** `MUON` sent 0.9 s after it was confirmed.
+- **Fix:** a `PWON` within 2 s of leaving standby no longer ends the hold, and an early `PWON` followed by `ZMON` counts as a power-on from standby (section 4).
+- **Re-check with the fix:** a fourth power-on, logged in `poweron2.log`, again sent `PWON` 0.1 s after `ZMON` was sent and again 9.2 s after its echo. The library held through the early one. `MV20`, sent as the late `PWON` arrived, was confirmed in 0.12 s, and `MUON` after it in 0.06 s. The receiver came up reporting `SAT/CBL` once more.
+- **Slow after the hold:** when the hold ended, the library sent its full re-read (59 queries) and the replies ran for about 4 s. `SIMPLAY`, sent as the re-read finished going out, was confirmed 4.1 s after it was sent, so the library's 2 s command timeout reported it as failed though it took effect. Earlier input changes away from start-up were confirmed in 1.2 to 1.7 s. The re-read was started by the input the start-up report switched to (`SAT/CBL`), 0.8 s before the late `PWON`. Fix: after a power-on from standby, commands also wait for that re-read to be answered (section 4).
+- **Input:** the receiver again came up reporting `SAT/CBL` with Stereo in Music, the third time in three power-ons from Media Player. `SIMPLAY` brought back Movie with Dolby Surround.
 
 ### Network sources
 
@@ -506,5 +541,5 @@ The manual's Surround Parameter Table PDF (the mode-by-parameter matrix) and its
 - The IMAX high-pass and low-pass filters have no 70 Hz step \[S21 rows 487, 489\], per `Deviceinfo.xml` and the manual. `070` is gone from the library, although the receiver echoed `070` live \[LIVE-A\].
 - Delay Time (`PSDEL`) moves in 3 ms steps up to 60 ms and 10 ms steps above \[S23 7/15\], as in `Deviceinfo.xml`.
 - Effect level reads `00` outside the modes it applies to, and a subwoofer level of `00` means off \[S21 row 30\]. The library reads a value outside a number's range as unknown.
-- `PSSWL` carries both on/off and a level on one code \[S21 row 438\]. Subwoofer level adjust handles this in milestone 4.
+- `PSSWL` carries both on/off and a level on one code \[S21 row 438\]. On the X3700H the sheet lists only `00` (off) and 38 to 62 for it; `PSSWL ON` and `OFF` are FY17 to FY20 only. The library offers the level and reads `00` as unknown.
 

@@ -1,4 +1,5 @@
 import asyncio
+import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -43,6 +44,29 @@ def test_parse_deviceinfo_only_falls_back_to_serial() -> None:
 def test_parse_nothing_raises() -> None:
     with pytest.raises(DeviceInfoError):
         parse_device_info(b"not xml", None)
+
+
+def test_parse_without_any_mac_uses_the_serial() -> None:
+    deviceinfo = re.sub(rb"<MacAddress>.*?</MacAddress>", b"", DEVICEINFO)
+    upnp = re.sub(rb"<lanMac>.*?</lanMac>", b"", UPNP)
+    info = parse_device_info(deviceinfo, upnp)
+    assert info.mac is None
+    assert info.unique_id == "XXXXXXXXXXXXX"
+
+
+async def test_fetch_with_no_response_raises() -> None:
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.read(1024)
+        await asyncio.sleep(5)  # Never answers.
+        writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        with pytest.raises(DeviceInfoError, match="no response"):
+            await device_info.http_get("127.0.0.1", port, "/", timeout=0.2)
+    finally:
+        server.close()
 
 
 async def serve(files: dict[str, bytes]) -> asyncio.Server:

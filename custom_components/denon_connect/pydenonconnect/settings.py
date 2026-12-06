@@ -402,7 +402,17 @@ SWITCHES: tuple[SwitchSetting, ...] = (
     SwitchSetting(key="bluetooth_transmitter", code="BTTX", command="BTTX "),
 )
 
+# Two presets on FY21 and FY23 models [S21, S23 7/15]. A switch changes
+# every calibration value, so the client re-reads everything after it.
+SPEAKER_PRESET = SelectSetting(
+    key="speaker_preset",
+    code="SPPR",
+    command="SPPR ",
+    options={"1": "preset_1", "2": "preset_2"},
+)
+
 SELECTS: tuple[SelectSetting, ...] = (
+    SPEAKER_PRESET,
     SelectSetting(
         key="multeq",
         code="PSMULTEQ",
@@ -610,7 +620,32 @@ SELECTS: tuple[SelectSetting, ...] = (
     ),
 )
 
+
+def _level_adjust(key: str, code: str) -> NumberSetting:
+    """Center or subwoofer level adjust: 38 to 62 with half steps, 50 = 0 dB.
+
+    These are the speaker calibration levels for the active preset: PSCLV
+    equals SSLEVC and PSSWL equals SSLEVSW (docs/PROTOCOL.md section 6). A
+    subwoofer level of 00 means off [S21 row 30] and reads as unknown.
+    """
+    return NumberSetting(
+        key=key,
+        code=code,
+        command=f"{code} ",
+        minimum=-12,
+        maximum=12,
+        step=0.5,
+        unit="dB",
+        codec=LEVEL,
+    )
+
+
 NUMBERS: tuple[NumberSetting, ...] = (
+    _level_adjust("center_level", "PSCLV"),
+    _level_adjust("subwoofer_level", "PSSWL"),
+    _level_adjust("subwoofer_2_level", "PSSWL2"),
+    _level_adjust("subwoofer_3_level", "PSSWL3"),
+    _level_adjust("subwoofer_4_level", "PSSWL4"),
     NumberSetting(
         key="containment_amount",
         code="PSCNTAMT",

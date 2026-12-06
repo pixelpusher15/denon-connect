@@ -56,13 +56,14 @@ def state_of(*lines: str) -> State:
 
 async def test_found_from_what_the_receiver_reports(client: Receiver) -> None:
     found = settings(client)
-    assert len(found) == 69
+    assert len(found) == 73
     # One trim per reported channel, including Subwoofer 2 (docs/PARITY.md section 7).
     assert "channel_level_sw2" in found
     assert "trigger_1" in found
+    assert {"speaker_preset", "center_level", "subwoofer_level", "subwoofer_2_level"} <= set(found)
     # Not on the X3700H: never answered, so no setting.
     assert "panorama" not in found
-    assert all(key not in found for key in ("speaker_preset", "center_level", "sound_mode"))
+    assert "subwoofer_3_level" not in found
 
 
 async def test_reads_decode_receiver_values(client: Receiver) -> None:

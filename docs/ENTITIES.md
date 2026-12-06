@@ -9,7 +9,7 @@ This policy follows the Home Assistant developer docs as of 2026-11. Tier assign
 | Tier | What goes in it | `entity_category` | Enabled by default | Examples |
 | --- | --- | --- | --- | --- |
 | T0 Primary | Control that fits a `media_player` feature. One player per zone | None | Yes | Power, volume, mute, source, sound mode, transport |
-| T1 Everyday | Settings people change in normal use, with no `media_player` feature. Aim for 25 or fewer per zone | `CONFIG` | Yes | Speaker preset, Dynamic EQ, Dynamic Volume, MultEQ mode, Center and subwoofer level, lip sync |
+| T1 Everyday | Settings people change in normal use, with no `media_player` feature. Aim for 25 or fewer per zone; the X3700H has 26, counting the sound mode group | `CONFIG` | Yes | Speaker preset, Dynamic EQ, Dynamic Volume, MultEQ mode, Center and subwoofer level, lip sync |
 | T2 Signal and status | Read-only values many people look at. Aim for 10 or fewer | `DIAGNOSTIC` | Yes | Audio format, sample rate, video resolution, Audyssey calibrated |
 | T3 Full control | Real settings and readings most people don't need: repeated families, install-time values, rarely used features, noisy values | `CONFIG` if writable, `DIAGNOSTIC` if read-only | No | Channel trims, speaker distances, crossovers, picture settings, 12 V triggers |
 | T4 Action only | Things with no state to show. Reached through the `remote` entity or `send_command` | None | n/a | Menu cursor, IR codes, undocumented queries |

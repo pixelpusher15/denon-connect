@@ -85,3 +85,70 @@ def test_snapshot_is_plain_data() -> None:
     assert snapshot["zones"]["main"]["MV"] == "26"  # type: ignore[index]
     assert snapshot["zones"]["main"]["CV"] == {"FL": "50"}  # type: ignore[index]
     assert snapshot["unknown_lines"] == ["XYZ unknown"]
+
+
+def apply(state: State, *lines: str) -> list[Change]:
+    changes: list[Change] = []
+    for line in lines:
+        changes += state.apply(parse(line))
+    return changes
+
+
+STEREO_LIST = ("OPSML 011Stereo", "OPSML 020Dolby Audio - Dolby Surround", "OPSML END")
+
+
+def test_a_mode_list_changes_only_when_it_ends() -> None:
+    state = State()
+    assert apply(state, *STEREO_LIST[:2]) == []
+    assert state.sound_modes() == []
+    assert apply(state, STEREO_LIST[2]) == [
+        Change(Zone.MAIN, "OPSML", "01"),
+        Change(Zone.MAIN, "OPSML", "02"),
+    ]
+    assert [mode.name for mode in state.sound_modes() if mode.selected] == ["Stereo"]
+    assert state.list_whole("OPSML")
+
+
+def test_a_shorter_mode_list_replaces_the_longer_one() -> None:
+    state = State()
+    apply(state, *STEREO_LIST)
+    changes = apply(state, "OPSML 011Direct", "OPSML END")
+    assert changes == [Change(Zone.MAIN, "OPSML", "01"), Change(Zone.MAIN, "OPSML", "02")]
+    assert [mode.name for mode in state.sound_modes()] == ["Direct"]
+
+
+def test_the_tail_of_a_mode_list_is_dropped() -> None:
+    # Live, 2026-12-05: a busy receiver sent "OPSML 060Jazz Club" to END only.
+    state = State()
+    apply(state, *STEREO_LIST)
+    assert apply(state, "OPSML 040Rock Arena", "OPSML 050Rock Arena", "OPSML END") == []
+    assert not state.list_whole("OPSML")
+    assert state.sound_modes()[0].name == "Stereo"
+    apply(state, *STEREO_LIST)
+    assert state.list_whole("OPSML")
+
+
+def test_a_mode_list_that_skips_an_index_is_dropped() -> None:
+    state = State()
+    assert apply(state, "OPSML 011Stereo", "OPSML 030Matrix", "OPSML 040Virtual", "OPSML END") == []
+    assert state.sound_modes() == []
+
+
+def test_a_mode_list_that_starts_again_keeps_the_new_one() -> None:
+    state = State()
+    apply(state, "OPSML 010Stereo", "OPSML 021Matrix", *STEREO_LIST)
+    assert [mode.name for mode in state.sound_modes() if mode.selected] == ["Stereo"]
+
+
+def test_a_malformed_mode_entry_doesnt_break_its_list() -> None:
+    state = State()
+    apply(state, "OPSML 011Stereo", "OPSML 0", "OPSML 020Matrix", "OPSML END")
+    assert [mode.name for mode in state.sound_modes()] == ["Stereo", "Matrix"]
+
+
+def test_a_dropped_connection_forgets_a_mode_list_in_progress() -> None:
+    state = State()
+    apply(state, "OPSML 011Stereo")
+    state.reset_partial_lists()
+    assert apply(state, "OPSML 020Matrix", "OPSML END") == []
+    assert not state.list_whole("OPSML")

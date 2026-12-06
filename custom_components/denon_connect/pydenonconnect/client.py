@@ -8,11 +8,19 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .connection import Connection, _consume
-from .parser import Event, Zone, parse
+from .connection import Connection, NotConnectedError, _consume
+from .parser import LIST_CODES, Event, Zone, parse
 from .protocol import PORT, db_to_volume, volume_to_db
-from .settings import NumberSetting, SelectSetting, Setting, SettingBlockedError, SwitchSetting
-from .state import Change, State
+from .settings import (
+    SPEAKER_PRESET,
+    NumberSetting,
+    SelectSetting,
+    Setting,
+    SettingBlockedError,
+    SwitchSetting,
+)
+from .sound_modes import GROUP_COMMANDS, NEXT_MODE, PREVIOUS_MODE, command_for
+from .state import ORDERED_LISTS, Change, State
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,6 +107,25 @@ RESYNC_QUERIES: tuple[tuple[str, ...], ...] = (
     ),
     ("DIM ?", "ECO?", "SLP?", "STBY?", "TR?", "BTTX ?", "SSVCTZMA ?", "MNZST?", "MNMEN?"),
 )
+# The groups above by name, for re-reading part of the state.
+CORE, ZONES, LISTS, SIGNAL, SPEAKERS, AUDYSSEY, SURROUND, VIDEO, SYSTEM = RESYNC_QUERIES
+# What to re-read when the receiver reports a change made anywhere: the
+# remote, the front panel, the app or this library (docs/PROTOCOL.md
+# section 4). A speaker preset switch changes every calibration value; an
+# input change brings its own stored settings; a sound mode change brings
+# its own channels and list. None means a full resync.
+REFRESH_ON: dict[str, tuple[str, ...] | None] = {
+    "SPPR": None,
+    "SI": (*SIGNAL, *SPEAKERS, *AUDYSSEY, *SURROUND, *VIDEO),
+    "MS": ("OPSML ?", *SIGNAL, *SPEAKERS),
+    "SSINFAISSIG": ("OPSMLALL ?", "OPSML ?"),
+    "SSINFAISFSV": ("OPSMLALL ?", "OPSML ?"),
+    "SSINFAISFOR": ("OPSMLALL ?", "OPSML ?"),
+}
+# Wait this long after a trigger before re-reading. The receiver answers
+# slowly while it switches mode or input (section 6), and changes that
+# arrive together are read once.
+REFRESH_DELAY = 1.0
 SETTLE_TIME = 0.5
 # How long resync waits for the answer to its last query before giving up.
 SYNC_TIMEOUT = 15.0
@@ -107,6 +134,23 @@ DEFAULT_CONNECT_TIMEOUT = 10.0
 RAW_QUIET_TIME = 0.3
 # The longest a command may wait in the send queue before it counts as failed.
 SEND_TIMEOUT = 30.0
+# A sound mode change answers slowly (docs/PROTOCOL.md section 6).
+SOUND_MODE_TIMEOUT = 5.0
+# After the main zone turns on from standby, the receiver ignores commands
+# and queries until it reports PWON, 9 to 14 s later (docs/PROTOCOL.md
+# section 6). Hold everything until then, or at most this long.
+POWER_ON_TIMEOUT = 20.0
+# It can also report PWON at once, before the ZMON echo. A PWON this soon
+# after leaving standby is that one, not the end of start-up.
+POWER_ON_EARLY = 2.0
+# The unasked start-up report ends about 1 s after the late PWON, and a
+# re-read it triggers starts REFRESH_DELAY later (docs/PROTOCOL.md section
+# 6). Until a re-read has run, or this long after the hold, commands wait
+# for any re-read in progress.
+POWER_ON_REREAD_WINDOW = 5.0
+# When another zone already had it on, there's no PWON to wait for: hold
+# this long instead. Not measured.
+POWER_ON_SETTLE = 8.0
 
 
 class CommandTimeoutError(TimeoutError):
@@ -115,6 +159,24 @@ class CommandTimeoutError(TimeoutError):
     def __init__(self, command: str, timeout: float) -> None:
         super().__init__(f"receiver did not confirm {command!r} within {timeout} s")
         self.command = command
+
+
+# Why a sound mode can't be selected.
+NOT_OFFERED = "sound_mode_not_offered"
+NO_COMMAND = "no_sound_mode_command"
+_SOUND_MODE_REASONS = {
+    NOT_OFFERED: "not offered for the current input and group",
+    NO_COMMAND: "no known command",
+}
+
+
+class SoundModeError(ValueError):
+    """A sound mode can't be selected: not offered now, or no known command for it."""
+
+    def __init__(self, name: str, reason: str) -> None:
+        super().__init__(f"can't select sound mode {name!r}: {_SOUND_MODE_REASONS[reason]}")
+        self.name = name
+        self.reason = reason
 
 
 @dataclass(slots=True)
@@ -161,7 +223,27 @@ class Receiver:
         self._resync_task: asyncio.Task[None] | None = None
         # Commands wait until this loop time while the receiver settles.
         self._hold_until = 0.0
+        # And until this time after the main zone turns on,
+        self._power_hold_until = 0.0
+        # or until PWON, when it was turned on from standby,
+        self._awaiting_power = False
+        # counting from this time.
+        self._power_started = 0.0
+        # When the receiver last reported leaving standby.
+        self._left_standby = float("-inf")
+        # Commands then also wait for the re-read its start-up report starts,
+        self._reread_after_power_on = False
+        # looking for one until this long after the hold ended.
+        self._power_ready_at = 0.0
+        # Wakes _settled when a hold ends early.
+        self._hold_ended = asyncio.Event()
         self._lines = 0
+        # Re-reads waiting to run: queries, or every query when full.
+        self._pending: set[str] = set()
+        self._pending_full = False
+        self._refresh_task: asyncio.Task[None] | None = None
+        # Ordered lists already asked for again after one ended part-sent.
+        self._requeried: set[str] = set()
         self.synced = asyncio.Event()
 
     @property
@@ -178,10 +260,13 @@ class Receiver:
             raise
 
     async def close(self) -> None:
-        if self._resync_task is not None:
-            self._resync_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._resync_task
+        for task in (self._resync_task, self._refresh_task):
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+        self._pending.clear()
+        self._pending_full = False
         await self._connection.stop()
         self.synced.clear()
         self._fail_waiters()
@@ -203,24 +288,67 @@ class Receiver:
         but a busy one (in standby, just after power on) lags seconds behind,
         so a fixed wait after sending would miss the late replies.
         """
-        await self._settled()
         lines_before = self._lines
-        last = RESYNC_QUERIES[-1][-1].rstrip("?").strip()
-        answered = self._add_waiter(lambda event: event.raw.startswith(last))
-        try:
-            for group in RESYNC_QUERIES:
-                for query in group:
-                    _consume(self._connection.send(query))
-            await self._connection.drain()
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(asyncio.shield(answered.future), SYNC_TIMEOUT)
-        finally:
-            self._remove_waiter(answered)
+        await self._query([query for group in RESYNC_QUERIES for query in group])
         await asyncio.sleep(SETTLE_TIME)
         # A receiver that answered nothing isn't synced; the connection's
         # watchdog reconnects it.
         if self.connected and self._lines > lines_before:
             self.synced.set()
+
+    async def _query(self, queries: list[str]) -> None:
+        """Send queries in order and wait, up to SYNC_TIMEOUT, for the last one's answer."""
+        await self._settled(reread=False)
+        answered = self._add_waiter(_answers(queries[-1]))
+        try:
+            for query in queries:
+                _consume(self._connection.send(query))
+            await self._connection.drain()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(asyncio.shield(answered.future), SYNC_TIMEOUT)
+        finally:
+            self._remove_waiter(answered)
+
+    async def wait_refreshed(self) -> None:
+        """Wait until every re-read the receiver's changes started has finished.
+
+        Raises NotConnectedError if the client closes meanwhile.
+        """
+        while (task := self._refresh_task) is not None and not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                current = asyncio.current_task()
+                if not task.cancelled() or (current is not None and current.cancelling()):
+                    raise
+                raise NotConnectedError("closed while re-reading") from None
+
+    def _refresh(self, queries: tuple[str, ...] | None) -> None:
+        """Re-read `queries` soon, or everything if None. Repeated calls combine."""
+        if queries is None:
+            self._pending_full = True
+        else:
+            self._pending.update(queries)
+        if self._refresh_task is None or self._refresh_task.done():
+            self._refresh_task = asyncio.create_task(self._run_refresh())
+
+    async def _run_refresh(self) -> None:
+        try:
+            while self._pending or self._pending_full:
+                await asyncio.sleep(REFRESH_DELAY)
+                full, pending = self._pending_full, self._pending
+                self._pending_full, self._pending = False, set()
+                if full:
+                    await self.resync()
+                else:
+                    # In resync order, which the receiver answers in.
+                    await self._query(
+                        [q for group in RESYNC_QUERIES for q in group if q in pending]
+                    )
+        except ConnectionError as error:
+            _LOGGER.debug("re-read interrupted: %s", error)
+            self._pending.clear()
+            self._pending_full = False
 
     async def send_command(
         self, command: str, wait_for: str | None = None, timeout: float | None = None
@@ -380,26 +508,171 @@ class Receiver:
             if setting.settle:
                 # Even after a timeout the receiver may still be switching.
                 self._hold_until = asyncio.get_running_loop().time() + setting.settle
+        trigger = REFRESH_ON.get(setting.code, ())
+        if trigger != ():
+            # Return once the receiver's new values are read, not before.
+            self._refresh(trigger)
+            await self.wait_refreshed()
         return event.value
 
-    async def _settled(self) -> None:
-        """Wait out the settle time of the last slow setting."""
-        delay = self._hold_until - asyncio.get_running_loop().time()
-        if delay > 0:
-            await asyncio.sleep(delay)
+    async def _settled(self, reread: bool = True) -> None:
+        """Wait out the settle time of the last slow setting, or a power-on.
+
+        After a power-on from standby, commands (`reread`) also wait for the
+        re-read the receiver's start-up report triggers: while it answers
+        those queries it confirms a command in 4 s or more (docs/PROTOCOL.md
+        section 6). The re-read's own queries mustn't wait for themselves.
+        """
+        while True:
+            until = max(self._hold_until, self._power_hold_until)
+            delay = until - asyncio.get_running_loop().time()
+            if delay <= 0:
+                break
+            self._hold_ended.clear()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._hold_ended.wait(), delay)
+        if reread and self._reread_after_power_on:
+            task = self._refresh_task
+            if task is not None and not task.done():
+                await self.wait_refreshed()
+                self._reread_after_power_on = False
+            elif asyncio.get_running_loop().time() >= self._power_ready_at + POWER_ON_REREAD_WINDOW:
+                self._reread_after_power_on = False
 
     async def set_speaker_preset(self, preset: int) -> int:
-        """Switch speaker preset, then resync, because every calibration value changes."""
-        event = await self.set_value(f"SPPR {preset}", "SPPR", expect=str(preset))
-        await self.resync()
-        return int(event.value)
+        """Switch speaker preset and return once every value is read again.
+
+        A preset carries its own calibration: levels, distances, crossovers,
+        subwoofer count (docs/PROTOCOL.md section 6).
+        """
+        return int(await self.set_setting(SPEAKER_PRESET, f"preset_{preset}"))
+
+    # Sound modes. The receiver names the modes it offers now in OPSML, and
+    # reports the active one with a status string in MS that often differs
+    # from both the name and the command (docs/PROTOCOL.md section 3.4).
+
+    def sound_mode(self) -> str | None:
+        """The selected mode's name, as the receiver lists it."""
+        return next((mode.name for mode in self.state.sound_modes() if mode.selected), None)
+
+    def sound_mode_list(self) -> list[str]:
+        """The names of the modes the receiver offers for the current input and group.
+
+        Each name once: with no signal the receiver lists placeholder slots
+        under the same name (docs/PROTOCOL.md section 6).
+        """
+        return list(dict.fromkeys(mode.name for mode in self.state.sound_modes()))
+
+    async def set_sound_mode(self, name: str) -> str | None:
+        """Select a mode by its name. Returns the mode selected after the change.
+
+        Raises SoundModeError if the receiver doesn't offer the mode now or
+        no command for it is known, and CommandTimeoutError if it ignores it.
+        """
+        if name == self.sound_mode():
+            return name
+        if name not in self.sound_mode_list():
+            raise SoundModeError(name, NOT_OFFERED)
+        command = command_for(name)
+        if command is None:
+            raise SoundModeError(name, NO_COMMAND)
+        await self._change_mode(command, expect=name)
+        return self.sound_mode()
+
+    async def set_sound_mode_group(self, group: str) -> str:
+        """Select a sound mode group: MOV, MUS, GAM or PUR.
+
+        The receiver reports the new group unasked, but SSSMG is read back
+        too: the group is the change asked for, not the mode.
+        """
+        if self.state.get("SSSMG") == group:
+            return group
+        command = GROUP_COMMANDS[group]
+        # Confirmed by the group report: the group's remembered mode may be
+        # the mode already selected, and then MS doesn't change.
+        await self._change_mode(
+            command,
+            ("SSSMG ?",),
+            confirm=lambda event: (
+                (event.code, event.zone, event.value) == ("SSSMG", Zone.MAIN, group)
+            ),
+        )
+        if self.state.get("SSSMG") != group:
+            raise CommandTimeoutError(command, SOUND_MODE_TIMEOUT)
+        return group
+
+    async def next_sound_mode(self) -> str | None:
+        await self._change_mode(NEXT_MODE)
+        return self.sound_mode()
+
+    async def previous_sound_mode(self) -> str | None:
+        await self._change_mode(PREVIOUS_MODE)
+        return self.sound_mode()
+
+    async def _change_mode(
+        self,
+        command: str,
+        extra: tuple[str, ...] = (),
+        expect: str | None = None,
+        confirm: Callable[[Event], bool] | None = None,
+    ) -> None:
+        """Send a sound mode command, wait for the new mode, then for the new mode list.
+
+        The receiver may report the old mode first and then the new one (FY23
+        rule F), so the first MS line confirms only if its value changed;
+        `confirm` replaces that test. The mode list follows slowly, a line
+        every second or more (docs/PROTOCOL.md section 6), so this waits for
+        a whole list that selects `expect`, or for any whole list when
+        `expect` is None, up to SOUND_MODE_TIMEOUT.
+        """
+        old = self.state.get("MS")
+        seen = 0
+
+        def new_mode(event: Event) -> bool:
+            nonlocal seen
+            if event.code != "MS" or event.zone is not Zone.MAIN:
+                return False
+            seen += 1
+            return event.value != old or seen > 1
+
+        await self._settled()
+        waiter = self._add_waiter(confirm or new_mode, armed=False)
+        try:
+            await self._written(command)
+            waiter.armed = True
+            await asyncio.wait_for(waiter.future, SOUND_MODE_TIMEOUT)
+        except TimeoutError:
+            raise CommandTimeoutError(command, SOUND_MODE_TIMEOUT) from None
+        finally:
+            self._remove_waiter(waiter)
+        listed = self._add_waiter(
+            lambda event: (
+                event.code == "OPSML"
+                and event.end
+                and self.state.list_whole("OPSML")
+                and (expect is None or self.sound_mode() == expect)
+            )
+        )
+        try:
+            trigger = REFRESH_ON["MS"]
+            assert trigger is not None
+            self._refresh((*trigger, *extra))
+            await self.wait_refreshed()
+            if not listed.future.done():
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(asyncio.shield(listed.future), SOUND_MODE_TIMEOUT)
+        finally:
+            self._remove_waiter(listed)
 
     # Connection callbacks.
 
     def _on_line(self, line: str) -> None:
         self._lines += 1
         event = parse(line)
+        before = self.state.get(event.code, event.zone) if event.code else None
         changes = self.state.apply(event)
+        if event.code in ("PW", "ZM"):
+            self._track_power_on(event, before)
         for waiter in list(self._waiters):
             if waiter.armed and waiter.matches(event):
                 waiter.lines.append(line)
@@ -411,6 +684,70 @@ class Receiver:
                     listener(changes)
                 except Exception:
                     _LOGGER.exception("listener failed")
+        self._check_refresh(event, bool(changes), before)
+
+    def _track_power_on(self, event: Event, before: str | None) -> None:
+        """Hold commands while the main zone starts up, here or anywhere else."""
+        now = asyncio.get_running_loop().time()
+        if (event.code, event.value) == ("PW", "STANDBY") or (
+            (event.code, event.zone, event.value) == ("ZM", Zone.MAIN, "OFF")
+        ):
+            # Turned off before it finished starting up: nothing to wait for.
+            if self._awaiting_power or self._power_hold_until > now:
+                self._end_power_hold(now)
+            self._reread_after_power_on = False
+            return
+        if event.code == "PW":
+            if before == "STANDBY":
+                self._left_standby = now
+            if self._awaiting_power and now - self._power_started >= POWER_ON_EARLY:
+                # Reported unasked once it has started up.
+                self._end_power_hold(now)
+            return
+        if (event.zone, before, event.value) != (Zone.MAIN, "OFF", "ON"):
+            return
+        recent = now - self._left_standby < POWER_ON_EARLY
+        if recent or self.state.get("PW") != "ON":
+            # From standby: hold until the late PWON.
+            self._awaiting_power = True
+            self._reread_after_power_on = True
+            self._power_started = self._left_standby if recent else now
+            self._power_hold_until = self._power_started + POWER_ON_TIMEOUT
+            self._power_ready_at = self._power_hold_until
+        else:
+            # Another zone had it on: there's no PWON to wait for.
+            self._power_hold_until = now + POWER_ON_SETTLE
+
+    def _end_power_hold(self, now: float) -> None:
+        self._awaiting_power = False
+        self._power_hold_until = 0.0
+        self._power_ready_at = now
+        self._hold_ended.set()
+
+    def _check_refresh(self, event: Event, changed: bool, before: str | None) -> None:
+        """Start a re-read when the receiver reports a change that moves other values.
+
+        Not before the first sync, and not for a code's first report.
+        """
+        if event.code in ORDERED_LISTS:
+            if not event.end or event.zone is not Zone.MAIN or not self.synced.is_set():
+                return
+            if not self.state.list_whole(event.code):
+                # Only its tail arrived, or two versions mixed: ask once more.
+                if event.code not in self._requeried:
+                    self._requeried.add(event.code)
+                    self._refresh((f"{event.code} ?",))
+                return
+            self._requeried.discard(event.code)
+            if event.code == "OPSMLALL" and changed:
+                # Pushed whole every few seconds while playing; re-read the
+                # current list only when the full list really changed.
+                self._refresh(("OPSML ?",))
+            return
+        if not changed or before is None or event.zone is not Zone.MAIN:
+            return
+        if event.code in REFRESH_ON and self.synced.is_set():
+            self._refresh(REFRESH_ON[event.code])
 
     def _on_connected(self) -> None:
         if self._resync_task is not None:
@@ -452,6 +789,17 @@ class Receiver:
                 waiter.future.set_exception(ConnectionError("connection lost"))
                 # Mark it retrieved: a waiter nobody awaits any more mustn't log.
                 waiter.future.exception()
+
+
+def _answers(query: str) -> Callable[[Event], bool]:
+    """Match the line that completes the answer to `query`: a list's END, else its code."""
+    stem = query.rstrip("?").strip()
+    code = parse(stem).code
+    if code is None:
+        return lambda event: event.raw.startswith(stem)
+    if code in LIST_CODES:
+        return lambda event: event.code == code and event.end
+    return lambda event: event.code == code
 
 
 def _encode(setting: Setting, value: bool | float | str, state: State) -> str:
