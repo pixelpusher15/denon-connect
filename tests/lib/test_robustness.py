@@ -106,6 +106,29 @@ async def test_settle_holds_commands_sent_during_a_slow_change(
     await zone_switch
     sent = dict(zip(fake.received, fake.received_at, strict=False))
     assert sent["MUON"] - sent["MNZST ON"] >= 0.3 + 0.2 - 0.02
+    # Not the whole hold set while the echo was awaited.
+    assert sent["MUON"] - sent["MNZST ON"] < 1.0
+
+
+async def test_a_hold_that_starts_during_a_re_read_is_waited_out(
+    client: Receiver, fake: FakeReceiver
+) -> None:
+    # Both commands wait for the re-read an input change starts. The first
+    # then holds the rest while the receiver switches (docs/PROTOCOL.md
+    # section 6); a volume step must see that hold, not only the re-read.
+    stereo = replace(setting(client, "all_zone_stereo"), settle=0.2)
+    fake.echo_delay["MNZST ON"] = 0.3
+    fake.lag = 0.3  # so both commands are waiting for the re-read
+    fake.change("SIGAME")
+    async with asyncio.timeout(3):
+        while client.state.source() != "GAME":  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+    zone_switch = asyncio.create_task(client.set_setting(stereo, True))
+    await asyncio.sleep(0.05)
+    step = asyncio.create_task(client.set_value("MVUP", "MV"))
+    await asyncio.gather(zone_switch, step)
+    sent = dict(zip(fake.received, fake.received_at, strict=False))
+    assert sent["MVUP"] - sent["MNZST ON"] >= 0.3 + 0.2 - 0.02
 
 
 async def test_a_drop_during_resync_recovers_without_stray_errors(

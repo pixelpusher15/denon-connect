@@ -2,7 +2,7 @@
 
 A Home Assistant integration for Denon AV receivers. It connects over the receiver's IP control protocol, gets changes pushed to it as they happen, and covers the full range of settings on one device.
 
-**Status:** early development, version 0.1.0. Testing is on a Denon AVR-X3700H.
+**Status:** version 1.0.0. Tested on a Denon AVR-X3700H, where it replaced both Home Assistant's Denon AVR integration and the community `denon_avr` integration.
 
 ## Features
 
@@ -48,6 +48,17 @@ To change the address later, open the receiver's menu on the integration page an
 ### Options
 
 **Zones:** Zones 2 and 3 are off by default. Turn on the ones you use, and each gets its own device under the receiver, named "Zone 2" and so on. Only the zones the receiver reports are offered; while it hasn't reported them yet, both are. Turning a zone off removes its device and entities.
+
+## Switching from another Denon integration
+
+Denon Connect can run beside Home Assistant's Denon AVR integration (`denonavr`) and the community `denon_avr` integration: the receiver accepts several control connections. Run them side by side, compare, then remove the old ones. What changes:
+
+- **Entity IDs:** entities are named after the device and the setting, with no group prefix: `select.<receiver>_multeq`, not `select.<receiver>_audio_multeq`. While the old media player exists, the new one gets a `_2` suffix. Rename it in Home Assistant once the old integration is gone, and automations that name it keep working.
+- **Select states are keys:** a select's state is a stable key such as `movie`, `audyssey` or `preset_1`, shown in the interface by its translated name. Automations and cards that compare a state with display text, or send display text to `select.select_option`, need the key.
+- **Sound modes** are on the media player, named as the receiver lists them, such as "Dolby Audio - Dolby Surround". The list holds only the modes that apply to the current input and sound mode group, and it updates a few seconds after either changes. A name that isn't in the list is refused rather than sent.
+- **Script delays:** after a power-on or an input change, the next command waits until the receiver is ready for it and the values that change with it have been read again. After a power-on from standby that's when the receiver reports it has started (up to 20 s), plus a few seconds; after an input change, a few seconds. A setting, input or sound mode that the new state already has isn't sent again. When something outside Home Assistant changes the input, such as AirPlay starting, wait for the player's `source` to change before selecting a sound mode.
+- **Raw commands:** `denon_connect.send_command` replaces `denonavr.get_command`. It sends a telnet line such as `PSDELAY 044` rather than an HTTP path, and it's limited to admin users.
+- **Workarounds you can drop:** the speaker preset is a select, and every setting is re-read after a preset change. Center and subwoofer level adjust are numbers. Sample rate reads `48 kHz`.
 
 ## Entities
 

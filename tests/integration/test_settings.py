@@ -120,6 +120,8 @@ async def test_direct_mode_explains_and_sends_nothing(
     )
     fake.push("MSDIRECT")
     await asyncio.wait_for(direct.wait(), timeout=5)
+    # The mode change starts a re-read; the setter waits for it before refusing.
+    await entry.runtime_data.receiver.wait_refreshed()
     sent = len(fake.received)
     with pytest.raises(ServiceValidationError) as error:
         await call(
