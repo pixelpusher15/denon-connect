@@ -2,7 +2,7 @@
 
 A Home Assistant integration for Denon AV receivers. It connects over the receiver's IP control protocol, gets changes pushed to it as they happen, and covers the full range of settings on one device.
 
-**Status:** version 1.0.0. Tested on a Denon AVR-X3700H, where it replaced both Home Assistant's Denon AVR integration and the community `denon_avr` integration.
+**Status:** version 1.0.1. Tested on a Denon AVR-X3700H, where it replaced both Home Assistant's Denon AVR integration and the community `denon_avr` integration.
 
 ## Features
 

@@ -126,8 +126,7 @@ REFRESH_ON: dict[str, tuple[str, ...] | None] = {
 # slowly while it switches mode or input (section 6), and changes that
 # arrive together are read once.
 REFRESH_DELAY = 1.0
-# Commands wait for a re-read in progress until this long after it started,
-# the delay above included. Live, a volume
+# Commands wait at most this long for re-reads in progress. Live, a volume
 # command after an input change went out about 6.5 s after the change, once
 # its re-read was answered (docs/PROTOCOL.md section 6, switch-over check). A
 # re-read that runs longer, or keeps finding new changes, mustn't hold
@@ -240,8 +239,6 @@ class Receiver:
         self._pending: set[str] = set()
         self._pending_full = False
         self._refresh_task: asyncio.Task[None] | None = None
-        # When the current re-read task started, for REREAD_WAIT.
-        self._refresh_started = 0.0
         # Ordered lists already asked for again after one ended part-sent.
         self._requeried: set[str] = set()
         self.synced = asyncio.Event()
@@ -330,7 +327,6 @@ class Receiver:
         else:
             self._pending.update(queries)
         if self._refresh_task is None or self._refresh_task.done():
-            self._refresh_started = asyncio.get_running_loop().time()
             self._refresh_task = asyncio.create_task(self._run_refresh())
 
     async def _run_refresh(self) -> None:
@@ -435,7 +431,8 @@ class Receiver:
     # live for power, mute, volume, input and settings). Each setter below
     # waits out any hold or re-read first, since a power-on or an input
     # change can bring new values, then returns without sending when the
-    # state already holds the value.
+    # state already holds the value. It then sends without settling again:
+    # nothing awaits in between, and a second wait would restart the cap.
 
     async def set_power(self, on: bool, zone: Zone = Zone.MAIN) -> bool:
         await self._settled()
@@ -443,7 +440,7 @@ class Receiver:
             return on
         prefix = _zone_prefix(zone, "ZM")
         value = "ON" if on else "OFF"
-        event = await self.set_value(f"{prefix}{value}", "ZM", zone, expect=value)
+        event = await self.set_value(f"{prefix}{value}", "ZM", zone, expect=value, hold=False)
         return event.value == "ON"
 
     async def set_volume_db(self, db: float, zone: Zone = Zone.MAIN) -> float:
@@ -456,7 +453,7 @@ class Receiver:
         if self.state.volume_db(zone) == volume_to_db(volume):
             return volume_to_db(volume)
         prefix = _zone_prefix(zone, "MV")
-        event = await self.set_value(f"{prefix}{volume}", "MV", zone)
+        event = await self.set_value(f"{prefix}{volume}", "MV", zone, hold=False)
         return volume_to_db(event.value)
 
     async def set_mute(self, muted: bool, zone: Zone = Zone.MAIN) -> bool:
@@ -465,7 +462,7 @@ class Receiver:
             return muted
         prefix = "MU" if zone is Zone.MAIN else f"{_zone_code(zone)}MU"
         value = "ON" if muted else "OFF"
-        event = await self.set_value(f"{prefix}{value}", "MU", zone, expect=value)
+        event = await self.set_value(f"{prefix}{value}", "MU", zone, expect=value, hold=False)
         return event.value == "ON"
 
     async def set_source(self, source: str, zone: Zone = Zone.MAIN) -> str:
@@ -473,7 +470,7 @@ class Receiver:
         if self.state.source(zone) == source:
             return source
         prefix = "SI" if zone is Zone.MAIN else _zone_code(zone)
-        event = await self.set_value(f"{prefix}{source}", "SI", zone, expect=source)
+        event = await self.set_value(f"{prefix}{source}", "SI", zone, expect=source, hold=False)
         return event.value
 
     async def set_setting(self, setting: Setting, value: bool | float | str) -> str:
@@ -531,8 +528,8 @@ class Receiver:
     async def _settled(self, reread: bool = True) -> None:
         """Wait out the settle time of the last slow setting, or a power-on.
 
-        Commands (`reread`) also wait for any re-read in progress, until
-        REREAD_WAIT after it started. One starts when the receiver reports an input, sound
+        Commands (`reread`) also wait for any re-read in progress, for at
+        most REREAD_WAIT. One starts when the receiver reports an input, sound
         mode or preset change, as its start-up report after a power-on does.
         While it switches, the receiver ignores a command sent at once, and
         while it answers the re-read it confirms one in 4 s or more
@@ -543,6 +540,7 @@ class Receiver:
         hold that starts during the re-read is waited out too.
         """
         loop = asyncio.get_running_loop()
+        reread_until: float | None = None
         while True:
             delay = max(self._hold_until, self._power_hold_until) - loop.time()
             if delay > 0:
@@ -553,9 +551,11 @@ class Receiver:
             task = self._refresh_task
             if not reread or task is None or task.done():
                 return
-            # Counted from the re-read's start, so a setter that settles and
-            # then sends through set_value doesn't wait twice as long.
-            remaining = self._refresh_started + REREAD_WAIT - loop.time()
+            # Counted from this command's own wait: one re-read task can run
+            # for long, held by a power-on and extended by later changes.
+            if reread_until is None:
+                reread_until = loop.time() + REREAD_WAIT
+            remaining = reread_until - loop.time()
             if remaining <= 0:
                 return
             with contextlib.suppress(TimeoutError):
@@ -605,7 +605,7 @@ class Receiver:
         command = command_for(name)
         if command is None:
             raise SoundModeError(name, NO_COMMAND)
-        await self._change_mode(command, expect=name)
+        await self._change_mode(command, expect=name, settled=True)
         return self.sound_mode()
 
     async def set_sound_mode_group(self, group: str) -> str:
@@ -626,6 +626,7 @@ class Receiver:
             confirm=lambda event: (
                 (event.code, event.zone, event.value) == ("SSSMG", Zone.MAIN, group)
             ),
+            settled=True,
         )
         if self.state.get("SSSMG") != group:
             raise CommandTimeoutError(command, SOUND_MODE_TIMEOUT)
@@ -645,6 +646,8 @@ class Receiver:
         extra: tuple[str, ...] = (),
         expect: str | None = None,
         confirm: Callable[[Event], bool] | None = None,
+        *,
+        settled: bool = False,
     ) -> None:
         """Send a sound mode command, wait for the new mode, then for the new mode list.
 
@@ -653,9 +656,11 @@ class Receiver:
         `confirm` replaces that test. The mode list follows slowly, a line
         every second or more (docs/PROTOCOL.md section 6), so this waits for
         a whole list that selects `expect`, or for any whole list when
-        `expect` is None, up to SOUND_MODE_TIMEOUT.
+        `expect` is None, up to SOUND_MODE_TIMEOUT. `settled` says the
+        caller has just waited out holds and re-reads.
         """
-        await self._settled()
+        if not settled:
+            await self._settled()
         # Read after settling: an input change brings its remembered mode.
         old = self.state.get("MS")
         seen = 0
