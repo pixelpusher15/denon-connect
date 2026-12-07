@@ -53,6 +53,6 @@ Tests replay the fixtures through `tests/lib/fake_receiver.py`; they never touch
 
 ## Keep out of the repo
 
-This repo is private but may go public. Never commit the receiver's serial, MAC address, IP address, Home Assistant entry IDs or any token. Redact them from fixtures before committing, including recorded XML such as `Deviceinfo.xml`.
+This repo is public. Never commit the receiver's serial, MAC address, IP address, Home Assistant entry IDs or any token. Redact them from fixtures before committing, including recorded XML such as `Deviceinfo.xml`.
 
 Recorded fixtures are LF text (JSONL, XML and CSV written by `tools/capture/make_fixtures.py`). `.gitattributes` marks `tests/fixtures/` as `-text`, so git leaves them byte for byte alone.
