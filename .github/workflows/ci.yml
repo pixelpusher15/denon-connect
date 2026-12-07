@@ -68,5 +68,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Brand images and repository topics come with the public release.
-          ignore: brands topics
